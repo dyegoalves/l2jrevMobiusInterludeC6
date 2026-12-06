@@ -17,8 +17,9 @@ docker compose ps              # db healthy, servidorl2 e manager-web Up
 docker compose logs -f servidorl2
 ```
 
-Guia completo, verificacao e troubleshooting:
-[Docker passo a passo](docs/docker.md).
+Guia completo, verificacao e troubleshooting (focado em Linux):
+- [Guia L2J Mobius - Linux](docs/guia-completo.md)
+- [Painel Web](docs/manager-web.md)
 
 ## Estrutura
 
@@ -35,10 +36,8 @@ docs/                         # documentacao
 
 ## Documentacao
 
-- [Instalacao](docs/instalacao.md) — requisitos, clone, extrair, `.env`
-- [Docker](docs/docker.md) — subir, logs, portas, containers
-- [Banco de dados](docs/banco.md) — credenciais, init, backup e restore
+- [Guia L2J Mobius - Linux](docs/guia-completo.md) — instalacao, configuracao, portas, troubleshooting (focado em comandos Linux)
+- [Painel Web](docs/manager-web.md) — containers, logs e contas
 - [Dominios e subdominios](docs/dominios.md) — DNS, firewall, `ipconfig.xml`
 - [Access level do servidor](docs/access-levels.md) — niveis de conta e GM
-- [Manager web](docs/manager-web.md) — containers, logs e contas
 - [Distribuicao](docs/distribuicao.md) — gerar o zip de versao
