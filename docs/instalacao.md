@@ -30,6 +30,7 @@ Variaveis do `.env`:
 
 | Variavel              | Padrao        | Uso                          |
 |-----------------------|---------------|------------------------------|
+| `TZ`                  | `America/Sao_Paulo` | fuso dos containers    |
 | `MYSQL_DATABASE`      | `l2servidor`  | banco do servidor            |
 | `MYSQL_USER`          | `lineage`     | usuario da aplicacao         |
 | `MYSQL_PASSWORD`      | `142536`      | senha do usuario             |

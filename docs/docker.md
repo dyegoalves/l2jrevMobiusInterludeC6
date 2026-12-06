@@ -12,6 +12,9 @@
 Rede interna: `ntw`. O GameServer conecta no LoginServer por `servidorl2:9014`; os dois
 conectam no MySQL por `db:3306`. O `.env` permite mudar a porta do host (`DB_PORT`).
 
+Fuso horario: `TZ` no `.env` (padrao `America/Sao_Paulo`) aplicado aos tres containers.
+O MySQL roda com `--log-timestamps=SYSTEM`, entao log e `NOW()` seguem o fuso do host.
+
 ## Subir
 
 ```bash

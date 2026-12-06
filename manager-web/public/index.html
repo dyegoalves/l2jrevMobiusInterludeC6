@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L2 Manager Web</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="toast" class="toast" hidden></div>
+
+  <section id="login" class="card narrow">
+    <div class="brand center">
+      <span class="logo">L2</span>
+      <span>L2 Manager</span>
+    </div>
+    <h1>Entrar no painel</h1>
+    <form id="loginForm">
+      <label>Usuario
+        <input id="loginUser" autocomplete="username" required>
+      </label>
+      <label>Senha
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <div id="app" class="layout" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">L2</span>
+        <span>L2 Manager</span>
+      </div>
+
+      <div class="menu-group">
+        <p class="menu-label">Menu</p>
+        <nav>
+          <button class="nav active" data-view="server">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+            <span>Servidor</span>
+          </button>
+          <button class="nav" data-view="accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7" r="3.5"/><path d="M21 19v-1a4 4 0 0 0-3-3.87M16.5 3.6a3.5 3.5 0 0 1 0 6.8"/></svg>
+            <span>Contas</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <span id="conn" class="status">offline</span>
+        <button id="logout" class="icon-btn" title="Sair" aria-label="Sair">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <h1 id="pageTitle">Servidor</h1>
+        <div class="topbar-right">
+          <input id="globalSearch" placeholder="Buscar conta..." aria-label="Buscar conta">
+          <div class="user">
+            <span class="avatar" id="avatar">AD</span>
+            <span id="userName">admin</span>
+          </div>
+        </div>
+      </header>
+
+      <section id="view-server" class="view">
+        <section id="services" class="grid"></section>
+
+        <section class="card logs-block">
+          <div class="card-head">
+            <h2>Logs</h2>
+            <div class="row">
+              <select id="logService"></select>
+              <label class="check"><input id="logAuto" type="checkbox"> auto</label>
+              <button id="logRefresh" class="ghost">Atualizar</button>
+            </div>
+          </div>
+          <div id="actionNote" class="action-note" hidden></div>
+          <pre id="logs"></pre>
+        </section>
+      </section>
+
+      <section id="view-accounts" class="view" hidden>
+        <section class="card table-card">
+          <div class="card-head">
+            <h2>Contas</h2>
+            <div class="row">
+              <input id="search" placeholder="buscar login">
+              <button id="searchBtn" class="ghost">Buscar</button>
+              <button id="newAccountBtn">Nova conta</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Login</th><th>Access</th><th>Ultimo IP</th><th>Ultimo acesso</th><th>Criada</th><th></th></tr>
+              </thead>
+              <tbody id="accounts"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

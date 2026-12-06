@@ -2,7 +2,9 @@ services:
   db:
     image: mysql:5.7
     container_name: db
+    command: ["--log-timestamps=SYSTEM"]
     environment:
+      TZ: ${TZ:-America/Sao_Paulo}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-142536}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
       MYSQL_USER: ${MYSQL_USER:-lineage}
@@ -30,6 +32,8 @@ services:
   servidorl2:
     build: .
     container_name: servidorl2
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
     volumes:
       - ./servidorl2:/app/servidorl2
     init: true
@@ -42,6 +46,26 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  manager-web:
+    build: ./manager-web
+    container_name: manager-web
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      MANAGER_WEB_USER: ${MANAGER_WEB_USER:-admin}
+      MANAGER_WEB_PASSWORD: ${MANAGER_WEB_PASSWORD:-}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "${MANAGER_WEB_PORT:-8090}:8090"
+    networks:
+      - ntw
     restart: unless-stopped
     logging:
       options:

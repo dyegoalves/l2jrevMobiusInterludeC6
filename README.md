@@ -22,6 +22,7 @@ Dockerfile                    # imagem do servidor (JDK 21 + entrypoint)
 servidor-interludel2.zip      # conteudo do servidor (versionado)
 servidorl2/                   # extraido do zip (ignorado no git)
 mysql/                        # dados do MySQL (gerado, ignorado no git)
+manager-web/                    # painel web (containers, logs, contas)
 docs/                         # documentacao
 ```
 
@@ -31,4 +32,6 @@ docs/                         # documentacao
 - [Docker](docs/docker.md) — subir, logs, portas, containers
 - [Banco de dados](docs/banco.md) — credenciais, init, backup e restore
 - [Dominios e subdominios](docs/dominios.md) — DNS, firewall, `ipconfig.xml`
+- [Access level do servidor](docs/access-levels.md) — niveis de conta e GM
+- [Manager web](docs/manager-web.md) — containers, logs e contas
 - [Distribuicao](docs/distribuicao.md) — gerar o zip de versao

@@ -1,0 +1,453 @@
+'use strict';
+
+const http = require('http');
+const net = require('net');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
+
+const PORT = Number(process.env.MANAGER_WEB_PORT) || 8090;
+const USER = process.env.MANAGER_WEB_USER || 'admin';
+const PASSWORD = process.env.MANAGER_WEB_PASSWORD || '';
+const DB = process.env.MYSQL_DATABASE || 'l2servidor';
+const PUBLIC = path.join(__dirname, 'public');
+
+if (!/^[A-Za-z0-9_]+$/.test(DB)) {
+  console.error('MYSQL_DATABASE invalido');
+  process.exit(1);
+}
+if (!PASSWORD) {
+  console.error('MANAGER_WEB_PASSWORD nao definido');
+  process.exit(1);
+}
+
+const SESSIONS = new Map();
+const SESSION_TTL = 12 * 60 * 60 * 1000;
+const ATTEMPTS = new Map();
+const MAX_ATTEMPTS = 5;
+const ATTEMPT_WINDOW = 5 * 60 * 1000;
+const ACTION_HISTORY = [];
+
+function rememberAction(name, action, user, ok, error) {
+  ACTION_HISTORY.push({
+    at: Date.now(),
+    name,
+    action,
+    user,
+    ok,
+    error: error || null,
+  });
+  if (ACTION_HISTORY.length > 200) ACTION_HISTORY.shift();
+}
+
+const CONTAINERS = {
+  servidorl2: { label: 'Servidor L2', ports: [2106, 7777] },
+  db: { label: 'MySQL', ports: [3306] },
+};
+const ACTIONS = new Set(['start', 'stop', 'restart']);
+const LOGIN_RE = /^[A-Za-z0-9]{4,16}$/;
+
+function run(cmd, args, timeout = 30000) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err && !stdout && !stderr) return reject(err);
+      resolve({ code: err ? 1 : 0, stdout: stdout || '', stderr: stderr || '' });
+    });
+  });
+}
+
+const docker = (...args) => run('docker', args);
+
+async function inspect(name) {
+  const r = await docker('inspect', '--type=container', name);
+  if (r.code !== 0) return null;
+  return JSON.parse(r.stdout)[0];
+}
+
+function tcpCheck(host, port, timeout = 1500) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (ok) => { socket.destroy(); resolve(ok); };
+    socket.setTimeout(timeout);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+async function serviceStatus() {
+  const out = [];
+  for (const [name, cfg] of Object.entries(CONTAINERS)) {
+    const info = await inspect(name);
+    const svc = {
+      name,
+      label: cfg.label,
+      running: false,
+      status: 'ausente',
+      health: null,
+      startedAt: null,
+      host: name,
+      ports: [],
+    };
+    if (info) {
+      svc.running = info.State.Running;
+      svc.status = info.State.Status;
+      svc.health = info.State.Health ? info.State.Health.Status : null;
+      svc.startedAt = info.State.StartedAt;
+      const nets = info.NetworkSettings ? info.NetworkSettings.Networks : {};
+      const ntw = nets.ntw || Object.values(nets)[0];
+      if (ntw && ntw.IPAddress) svc.host = ntw.IPAddress;
+    }
+    svc.ports = await Promise.all(
+      cfg.ports.map(async (p) => ({ port: p, up: svc.running && await tcpCheck(svc.host, p) }))
+    );
+    out.push(svc);
+  }
+  return out;
+}
+
+function digest(value) {
+  return crypto.createHash('sha256').update(String(value)).digest();
+}
+
+function sameSecret(a, b) {
+  return crypto.timingSafeEqual(digest(a), digest(b));
+}
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function sessionOf(req) {
+  const sid = parseCookies(req).mw_session;
+  if (!sid) return null;
+  const session = SESSIONS.get(sid);
+  if (!session) return null;
+  if (session.expires < Date.now()) {
+    SESSIONS.delete(sid);
+    return null;
+  }
+  return session;
+}
+
+function clientIp(req) {
+  return req.socket.remoteAddress || '?';
+}
+
+function loginAllowed(ip) {
+  const record = ATTEMPTS.get(ip);
+  if (!record) return true;
+  if (Date.now() > record.reset) {
+    ATTEMPTS.delete(ip);
+    return true;
+  }
+  return record.count < MAX_ATTEMPTS;
+}
+
+function loginFailed(ip) {
+  const record = ATTEMPTS.get(ip);
+  if (!record || Date.now() > record.reset) {
+    ATTEMPTS.set(ip, { count: 1, reset: Date.now() + ATTEMPT_WINDOW });
+  } else {
+    record.count += 1;
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [sid, session] of SESSIONS) {
+    if (session.expires < now) SESSIONS.delete(sid);
+  }
+}, 60 * 1000).unref();
+
+function json(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 10000) {
+        req.destroy();
+        reject(new Error('payload grande'));
+      }
+    });
+    req.on('end', () => {
+      if (!data) return resolve({});
+      try {
+        resolve(JSON.parse(data));
+      } catch {
+        reject(new Error('JSON invalido'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+function serveStatic(res, pathname) {
+  const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+  const full = path.join(PUBLIC, file);
+  if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
+    res.writeHead(404).end('not found');
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': MIME[path.extname(full)] || 'application/octet-stream',
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  fs.createReadStream(full).pipe(res);
+}
+
+async function sql(query) {
+  const r = await docker(
+    'exec', 'db', 'mysql', '--batch', '--raw', '-N', '-e', query, DB
+  );
+  if (r.code !== 0) {
+    const err = r.stderr.trim() || 'mysql falhou';
+    throw new Error(err.split('\n').pop());
+  }
+  return r.stdout;
+}
+
+const sqlQuote = (value) => String(value).replace(/[\\']/g, (m) => '\\' + m);
+
+async function listAccounts(search) {
+  let where = '';
+  if (search) {
+    const safe = sqlQuote(String(search).slice(0, 32));
+    where = ` WHERE login LIKE '%${safe}%'`;
+  }
+  const out = await sql(
+    'SELECT login, accessLevel, COALESCE(lastIP, \'\'), lastactive, created_time FROM accounts' +
+    where + ' ORDER BY created_time DESC LIMIT 200'
+  );
+  return out.split('\n').filter(Boolean).map((line) => {
+    const [login, accessLevel, lastIP, lastactive, created] = line.split('\t');
+    return {
+      login,
+      accessLevel: Number(accessLevel),
+      lastIP: lastIP || null,
+      lastactive: Number(lastactive) || 0,
+      created: created || null,
+    };
+  });
+}
+
+async function accountExists(login) {
+  const out = await sql(`SELECT login FROM accounts WHERE login='${sqlQuote(login)}'`);
+  return out.trim() !== '';
+}
+
+async function createAccount(body) {
+  const login = String(body.login || '');
+  const password = String(body.password || '');
+  const accessLevel = Number(body.accessLevel || 0);
+  if (!LOGIN_RE.test(login)) throw new Error('login: 4 a 16 caracteres alfanumericos');
+  if (password.length < 4 || password.length > 32) throw new Error('senha: 4 a 32 caracteres');
+  if (!Number.isInteger(accessLevel) || accessLevel < -1 || accessLevel > 100) {
+    throw new Error('accessLevel: -1 a 100');
+  }
+  if (await accountExists(login)) {
+    const e = new Error('conta ja existe');
+    e.status = 409;
+    throw e;
+  }
+  const hash = crypto.createHash('sha1').update(password).digest('base64');
+  await sql(
+    `INSERT INTO accounts (login, password, accessLevel) ` +
+    `VALUES ('${sqlQuote(login)}', '${hash}', ${accessLevel})`
+  );
+  return { login, accessLevel };
+}
+
+async function updateAccount(login, body) {
+  if (!LOGIN_RE.test(login)) throw new Error('login invalido');
+  if (!(await accountExists(login))) {
+    const e = new Error('conta nao encontrada');
+    e.status = 404;
+    throw e;
+  }
+  const sets = [];
+  if (body.accessLevel !== undefined) {
+    const level = Number(body.accessLevel);
+    if (!Number.isInteger(level) || level < -1 || level > 100) {
+      throw new Error('accessLevel: -1 a 100');
+    }
+    sets.push(`accessLevel=${level}`);
+  }
+  if (body.password !== undefined) {
+    const password = String(body.password);
+    if (password.length < 4 || password.length > 32) throw new Error('senha: 4 a 32 caracteres');
+    const hash = crypto.createHash('sha1').update(password).digest('base64');
+    sets.push(`password='${hash}'`);
+  }
+  if (!sets.length) throw new Error('nada para atualizar');
+  await sql(`UPDATE accounts SET ${sets.join(', ')} WHERE login='${sqlQuote(login)}'`);
+  return { login };
+}
+
+async function deleteAccount(login, currentUser) {
+  if (!LOGIN_RE.test(login)) throw new Error('login invalido');
+  if (login.toLowerCase() === currentUser.toLowerCase()) {
+    const e = new Error('nao pode remover a propria conta');
+    e.status = 403;
+    throw e;
+  }
+  if (!(await accountExists(login))) {
+    const e = new Error('conta nao encontrada');
+    e.status = 404;
+    throw e;
+  }
+  const chars = Number(
+    (await sql(`SELECT COUNT(*) FROM characters WHERE account_name='${sqlQuote(login)}'`)).trim()
+  );
+  if (chars > 0) {
+    const e = new Error(`conta possui ${chars} personagem(ns); remova-os antes`);
+    e.status = 409;
+    throw e;
+  }
+  await sql(`DELETE FROM accounts WHERE login='${sqlQuote(login)}'`);
+  return { login };
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const { pathname } = url;
+
+    if (!pathname.startsWith('/api/')) {
+      serveStatic(res, pathname);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/login') {
+      const ip = clientIp(req);
+      if (!loginAllowed(ip)) {
+        return json(res, 429, { error: 'muitas tentativas; aguarde 5 minutos' });
+      }
+      const body = await readBody(req);
+      if (!sameSecret(body.user || '', USER) || !sameSecret(body.password || '', PASSWORD)) {
+        loginFailed(ip);
+        console.log(new Date().toISOString(), 'login falhou', ip);
+        return json(res, 401, { error: 'usuario ou senha invalidos' });
+      }
+      ATTEMPTS.delete(ip);
+      const sid = crypto.randomBytes(32).toString('hex');
+      SESSIONS.set(sid, { user: USER, expires: Date.now() + SESSION_TTL });
+      res.setHeader(
+        'Set-Cookie',
+        `mw_session=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}`
+      );
+      console.log(new Date().toISOString(), 'login ok', USER, ip);
+      return json(res, 200, { user: USER });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/logout') {
+      const sid = parseCookies(req).mw_session;
+      if (sid) SESSIONS.delete(sid);
+      res.setHeader('Set-Cookie', 'mw_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+      return json(res, 200, { ok: true });
+    }
+
+    const session = sessionOf(req);
+    if (!session) {
+      json(res, 401, { error: 'nao autorizado' });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/session') {
+      json(res, 200, { user: session.user, expires: session.expires });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/status') {
+      json(res, 200, { services: await serviceStatus(), now: Date.now() });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname.startsWith('/api/logs/')) {
+      const name = pathname.split('/')[3];
+      if (!CONTAINERS[name]) return json(res, 404, { error: 'container invalido' });
+      const lines = Math.min(2000, Math.max(50, Number(url.searchParams.get('lines')) || 200));
+      const r = await docker('logs', '--tail', String(lines), name);
+      const actions = ACTION_HISTORY.filter((entry) => entry.name === name).slice(-50);
+      json(res, 200, { name, logs: (r.stdout + r.stderr).slice(-200000), actions });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname.startsWith('/api/containers/')) {
+      const [, , , name, action] = pathname.split('/');
+      if (!CONTAINERS[name]) return json(res, 404, { error: 'container invalido' });
+      if (!ACTIONS.has(action)) return json(res, 400, { error: 'acao invalida' });
+      const r = await docker(action, name);
+      if (r.code !== 0) {
+        const error = r.stderr.trim() || 'falhou';
+        rememberAction(name, action, session.user, false, error);
+        return json(res, 500, { error });
+      }
+      rememberAction(name, action, session.user, true);
+      console.log(new Date().toISOString(), 'container', name, action, session.user);
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/accounts') {
+      const accounts = await listAccounts((url.searchParams.get('q') || '').trim());
+      json(res, 200, { accounts });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/accounts') {
+      const account = await createAccount(await readBody(req));
+      console.log(new Date().toISOString(), 'account create', account.login);
+      json(res, 201, { account });
+      return;
+    }
+
+    if (req.method === 'PATCH' && pathname.startsWith('/api/accounts/')) {
+      const login = decodeURIComponent(pathname.split('/')[3] || '');
+      const account = await updateAccount(login, await readBody(req));
+      console.log(new Date().toISOString(), 'account update', login);
+      json(res, 200, { account });
+      return;
+    }
+
+    if (req.method === 'DELETE' && pathname.startsWith('/api/accounts/')) {
+      const login = decodeURIComponent(pathname.split('/')[3] || '');
+      const account = await deleteAccount(login, session.user);
+      console.log(new Date().toISOString(), 'account delete', login, session.user);
+      json(res, 200, { account });
+      return;
+    }
+
+    json(res, 404, { error: 'rota nao encontrada' });
+  } catch (err) {
+    json(res, err.status || 400, { error: err.message || 'erro' });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log('manager-web ouvindo em :' + PORT);
+});
