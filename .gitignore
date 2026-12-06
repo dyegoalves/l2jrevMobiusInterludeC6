@@ -1,2 +1,9 @@
-mysql/*
-sl2/*
+# Conteudo do servidor (distribuido via servidor-interludel2.zip)
+servidorl2/
+
+# Dados do MySQL (volume local)
+mysql/
+mysql.bak*/
+
+# Credenciais locais
+.env

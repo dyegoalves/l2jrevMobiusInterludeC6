@@ -1,0 +1,7 @@
+.git
+.env
+*.zip
+mysql
+imgs
+servidorl2/game/log
+servidorl2/login/log

@@ -3,25 +3,36 @@ services:
     image: mysql:5.7
     container_name: db
     environment:
-      MYSQL_ROOT_PASSWORD: 142536
-      MYSQL_DATABASE: l2jteste
-      MYSQL_USER: dyego
-      MYSQL_PASSWORD: 142536
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-142536}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
+      MYSQL_USER: ${MYSQL_USER:-lineage}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-142536}
     volumes:
-      - ./sl2/db_installer/.my.cnf:/root/.my.cnf
-      - ./sl2/db_installer/sql/database.sql:/docker-entrypoint-initdb.d/database.sql
+      - ./servidorl2/db_installer/.my.cnf:/root/.my.cnf:ro
+      - ./servidorl2/db_installer/sql/database.sql:/docker-entrypoint-initdb.d/database.sql:ro
       - ./mysql:/var/lib/mysql
     ports:
-      - "3306:3306"
+      - "${DB_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     networks:
       - ntw
-    restart: always
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  sl2:
+  servidorl2:
     build: .
-    container_name: sl2
+    container_name: servidorl2
     volumes:
-      - ./sl2:/app/sl2
+      - ./servidorl2:/app/servidorl2
+    init: true
     networks:
       - ntw
     ports:
@@ -29,8 +40,13 @@ services:
       - "2106:2106"
       - "7777:7777"
     depends_on:
-      - db
-    restart: always
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   ntw:
