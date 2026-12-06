@@ -9,33 +9,49 @@ Três containers na rede interna `ntw`:
 
 | Container     | Service       | O que roda                          | Porta no host |
 |---------------|---------------|-------------------------------------|---------------|
-| `db`          | `db`          | MySQL 5.7 + `database.sql`          | `3307`        |
+| `db`          | `db`          | MySQL 5.7 + `database.sql`          | `${DB_PORT}` (padrao `3306`) -> `3306` |
 | `servidorl2`  | `servidorl2`  | LoginServer (2106/9014) + GameServer (7777) | `2106`, `7777`, `9014` |
-| `manager-web` | `manager-web` | Painel web (containers, logs, contas) | `8090`      |
+| `manager-web` | `manager-web` | Painel web (containers, logs, contas) | `${MANAGER_WEB_PORT}` (padrao `8090`) |
 
 O LoginServer e o GameServer dividem o mesmo container. O `servidorl2` so
 inicia depois que o `db` responde ao healthcheck. Nomes internos (`db`,
 `servidorl2`) sao fixos pela rede Docker e nao mudam com dominio.
+
+### Host x rede interna
+
+| Porta | Rede Docker | Host (padrao) | Quem usa |
+|-------|-------------|---------------|----------|
+| `2106` | `servidorl2:2106` | `2106` | LoginServer: conexao inicial do cliente |
+| `7777` | `servidorl2:7777` | `7777` | GameServer: conexao do jogo apos o login |
+| `9014` | `servidorl2:9014` | `9014` | Registro do GS no LoginServer (`LoginHost`/`LoginPort`); **nao e porta de cliente** |
+| `3306` | `db:3306` | — | MySQL interno; destino de `jdbc:mysql://db:3306/...` nos `.ini` |
+| `3306` | `db:3306` | `3306` | MySQL: mesma porta dentro e fora, configuravel por `DB_PORT` |
+| `8090` | `manager-web:8090` | `8090` | Painel; configuravel por `MANAGER_WEB_PORT` |
+
+O MySQL escuta `3306` dentro da rede **e** no host (padrao). `DB_PORT` no
+`.env` permite trocar a porta externa se `3306` estiver ocupada por outro
+servico; dentro dos containers o destino continua sendo `db:3306`.
 
 ## 0. Pre-requisitos
 
 - Docker 24+ com Compose v2 (`docker compose version`)
 - Git
 - `unzip` (Linux/macOS) ou PowerShell/7-Zip (Windows)
-- Portas `2106`, `7777`, `9014`, `3307`, `8090` livres no host
+- Portas `2106` e `7777` livres no host (fixas, usadas pelo cliente)
+- `3306` e `8090` livres se usar os padroes (ambas mudaveis no `.env`)
 
 ```bash
 docker --version
 docker compose version
 
-# Linux/macOS: conferir portas ocupadas
-ss -lntp | grep -E ':(2106|7777|9014|3307|8090)\b'   # nao deve imprimir nada
+# Linux/macOS: conferir portas ocupadas (3306/8090 se usar os padroes)
+ss -lntp | grep -E ':(2106|7777|3306|8090)\b'   # nao deve imprimir nada
 ```
 
 Windows PowerShell:
 
 ```powershell
-netstat -ano | findstr ":2106 :7777 :9014 :3307 :8090"
+netstat -ano | findstr ":2106 :7777 :3306 :8090"
 ```
 
 ## 1. Clonar e extrair o servidor
@@ -98,7 +114,7 @@ MANAGER_WEB_PORT=8090
 | `MYSQL_USER`          | `lineage`           | usuario da aplicacao                     |
 | `MYSQL_PASSWORD`      | `142536`            | senha do usuario                         |
 | `MYSQL_ROOT_PASSWORD` | `142536`            | senha do root                            |
-| `DB_PORT`             | `3307`              | MySQL no host (3306 ocupada por sapien-mysql) |
+| `DB_PORT`             | `3306`              | MySQL no host (3306 ocupada por sapien-mysql) |
 | `MANAGER_WEB_USER`    | `admin`             | login do painel                          |
 | `MANAGER_WEB_PASSWORD`| (obrigatoria)       | senha do painel; vazia impede o servico  |
 | `MANAGER_WEB_PORT`    | `8090`              | porta do painel no host                  |
@@ -163,7 +179,7 @@ LoginServerThread: Registered on login as Server 2: Sieghardt
 Conferir portas e conectividade TCP:
 
 ```bash
-ss -lntp | grep -E ':(2106|7777|9014|3307|8090)\b'
+ss -lntp | grep -E ':(2106|7777|9014|3306|8090)\b'
 
 timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/2106' && echo '2106 OK'
 timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/7777' && echo '7777 OK'
@@ -195,7 +211,7 @@ docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" \
 ```
 
 No Windows, use as variaveis do `.env` diretamente ou o cliente MySQL na
-porta `3307`.
+porta `3306`.
 
 ## 5. Liberar para o cliente
 
@@ -207,7 +223,7 @@ util para teste local. Para jogar de outra maquina:
    Ajuste os `<define>` com as subnets da sua LAN.
 2. Reinicie: `docker compose restart servidorl2`.
 3. Firewall/roteador: liberar `2106` e `7777` TCP/UDP para os jogadores.
-   **Nao** expor `9014`. `3307` e `8090` apenas para IPs administrativos.
+   **Nao** expor `9014`. `3306` e `8090` apenas para IPs administrativos.
 4. Cliente Interlude: apontar `l2.ini`/`system` para `login.<dominio>` (ou IP)
    na porta `2106`; a porta do game vem do LoginServer.
 
@@ -256,7 +272,7 @@ suba de novo. Passo a passo em [banco.md](banco.md).
 | Cliente nao conecta | IP errado no `ipconfig.xml` ou firewall | ver secao 5 e [dominios.md](dominios.md) |
 | Painel nao inicia / 401 | `MANAGER_WEB_PASSWORD` vazia ou errada | gerar nova senha no `.env` e `docker compose up -d --build manager-web` |
 | Data/hora errada nos logs | `TZ` diferente do host | ajustar `TZ` no `.env` e `docker compose up -d` |
-| Porta ja em uso | outro processo ocupa `3307`/`8090`/... | trocar `DB_PORT`/`MANAGER_WEB_PORT` ou liberar a porta |
+| Porta ja em uso | outro processo ocupa `3306`/`8090`/... | trocar `DB_PORT`/`MANAGER_WEB_PORT` ou liberar a porta |
 
 ## 9. Notas por sistema operacional
 

@@ -37,8 +37,8 @@ Liberar apenas o que o cliente precisa:
 |-------|-----------|--------|----------------|
 | 2106  | TCP/UDP   | internet | LoginServer  |
 | 7777  | TCP/UDP   | internet | GameServer   |
-| 9014  | —         | nao expor | rede Docker |
-| 3307  | TCP       | IPs admin | MySQL        |
+| 9014  | —         | registro GS no Login, nao e do cliente | interno (o compose ainda publica no host) |
+| 3306  | TCP       | IPs admin | MySQL no host (interno: 3306) |
 
 ## Configuracao do servidor
 

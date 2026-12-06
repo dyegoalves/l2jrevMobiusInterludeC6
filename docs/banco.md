@@ -26,7 +26,7 @@ mysql l2servidor < database.sql          # restore
 mysqldump l2servidor > database.sql      # backup
 ```
 
-Ou de qualquer cliente externo: host `<IP_DO_HOST>`, porta `3307`,
+Ou de qualquer cliente externo: host `<IP_DO_HOST>`, porta `3306`,
 usuario `lineage` (ou `root`) e a senha do `.env`.
 
 ## Backup para o host
