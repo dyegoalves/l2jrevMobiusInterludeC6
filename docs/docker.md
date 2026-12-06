@@ -24,8 +24,7 @@ inicia depois que o `db` responde ao healthcheck. Nomes internos (`db`,
 | `2106` | `servidorl2:2106` | `2106` | LoginServer: conexao inicial do cliente |
 | `7777` | `servidorl2:7777` | `7777` | GameServer: conexao do jogo apos o login |
 | `9014` | `servidorl2:9014` | `9014` | Registro do GS no LoginServer (`LoginHost`/`LoginPort`); **nao e porta de cliente** |
-| `3306` | `db:3306` | — | MySQL interno; destino de `jdbc:mysql://db:3306/...` nos `.ini` |
-| `3306` | `db:3306` | `3306` | MySQL: mesma porta dentro e fora, configuravel por `DB_PORT` |
+| `3306` | `db:3306` | `3306` | MySQL: mesma porta dentro e fora; `DB_PORT` altera so o host |
 | `8090` | `manager-web:8090` | `8090` | Painel; configuravel por `MANAGER_WEB_PORT` |
 
 O MySQL escuta `3306` dentro da rede **e** no host (padrao). `DB_PORT` no
