@@ -10,8 +10,15 @@ cd l2jrevMobiusInterludeC6
 
 unzip servidor-interludel2.zip -d servidorl2
 cp .env.example .env
+# edite .env: troque MANAGER_WEB_PASSWORD (openssl rand -hex 16)
 docker compose up --build -d
+
+docker compose ps              # db healthy, servidorl2 e manager-web Up
+docker compose logs -f servidorl2
 ```
+
+Guia completo, verificacao e troubleshooting:
+[Docker passo a passo](docs/docker.md).
 
 ## Estrutura
 
