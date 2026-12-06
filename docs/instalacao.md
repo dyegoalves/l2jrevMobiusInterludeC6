@@ -35,7 +35,7 @@ Variaveis do `.env`:
 | `MYSQL_USER`          | `lineage`     | usuario da aplicacao         |
 | `MYSQL_PASSWORD`      | `142536`      | senha do usuario             |
 | `MYSQL_ROOT_PASSWORD` | `142536`      | senha do root (admin)        |
-| `DB_PORT`             | `3307`        | porta MySQL exposta no host  |
+| `DB_PORT`             | `3306`              | porta MySQL no host (interno: `3306`) |
 
 `MYSQL_DATABASE`, `MYSQL_USER` e `MYSQL_PASSWORD` devem ser iguais aos de
 `servidorl2/game/config/Server.ini` e `servidorl2/login/config/LoginServer.ini`
