@@ -1,4 +1,5 @@
 # Guia Completo: Instalação e Configuração do Servidor L2J com Docker
+# Focado em comandos Linux
 
 ## Visão Geral
 
@@ -12,7 +13,9 @@ Três containers na rede interna `ntw`:
 
 O LoginServer e o GameServer dividem o mesmo container. O `servidorl2` inicia depois que o `db` responde ao healthcheck. Nomes internos (`db`, `servidorl2`) são fixos pela rede Docker e não mudam com domínio.
 
-### Host x Rede Interna
+### Host x Rede Interna (Linux)
+
+No Linux, as portas são conferidas via `ss` ou `netstat`:
 
 | Porta | Rede Docker | Host (padrão) | Quem usa |
 |-------|-------------|---------------|----------|
@@ -26,72 +29,84 @@ O MySQL escuta `3306` dentro da rede **e** no host (padrão). `DB_PORT` no `.env
 
 ---
 
-## 0. Pré-requisitos
+## 0. Pré-requisitos (Linux)
+
+No Linux, utilize o CLI (`bash`/`zsh`) e ferramentas nativas:
 
 - Docker 24+ com Compose v2 (`docker compose version`)
 - Git
-- `unzip` (Linux/macOS) ou PowerShell/7-Zip (Windows)
-- Portas `2106` e `7777` livres no host (fixas, usadas pelo cliente)
-- `3306` e `8090` livres se usar os padrões (ambas variáveis no `.env`)
+- `unzip` para extrair o servidor
+- Cliente MySQL opcional (DBeaver, Workbench, Navicat)
+- Permissões adequadas para executar Docker (`sudo` ou grupo `docker`)
 
 ```bash
+# Verificar versão do Docker e Compose
 docker --version
 docker compose version
 
-# Linux/macOS: conferir portas ocupadas (3306/8090 se usar os padrões)
-ss -lntp | grep -E ':(2106|7777|3306|8090)\b'   # não deve imprimir nada
-```
-
-Windows PowerShell:
-
-```powershell
-netstat -ano | findstr ":2106 :7777 :3306 :8090"
+# Verificar permissões do Docker
+docker ps
+# Se pedir sudo, adicione seu usuário ao grupo docker:
+# sudo usermod -aG docker $USER
 ```
 
 ---
 
-## 1. Clonar e Extrair o Servidor
+## 1. Clonar e Extrair o Servidor (Linux)
+
+No Linux, o `unzip` deve ser instalado se não existir:
 
 ```bash
+# Instalar unzip se necessário (Debian/Ubuntu)
+sudo apt-get install unzip
+
+# Instalar unzip se necessário (Red Hat/CentOS)
+sudo yum install unzip
+
+# Clonar o repositório
 git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git
 cd l2jrevMobiusInterludeC6
 
+# Extrair o servidor: o zip traz game/, login/, db_installer/, start_servers.sh
 unzip servidor-interludel2.zip -d servidorl2
 ```
 
-Windows PowerShell:
+Windows PowerShell (apenas referência):
 
 ```powershell
+# NOTA: Este guia foca em Linux. No Windows, use Docker Desktop com WSL2.
 Expand-Archive -Path servidor-interludel2.zip -DestinationPath servidorl2
 ```
 
-Conferir arquivos críticos:
+Conferir arquivos críticos (Linux):
 
 ```bash
-ls servidorl2/start_servers.sh
-ls servidorl2/db_installer/sql/database.sql
-ls servidorl2/game/config/AccessLevels.xml
+ls -l servidorl2/start_servers.sh
+ls -l servidorl2/db_installer/sql/database.sql
+ls -l servidorl2/game/config/AccessLevels.xml
 ```
 
 Se a pasta `servidorl2/` não existir, o `db` não sobe: o compose monta `database.sql` e `.my.cnf` de dentro dela.
 
 ---
 
-## 2. Configurar o `.env`
+## 2. Configurar o `.env` (Linux)
 
 ```bash
+# Copiar exemplo e editar
 cp .env.example .env
 ```
 
-Edite o `.env` antes de subir. Gerar uma senha forte para o painel:
+Gerar senha forte para o painel (Linux):
 
 ```bash
 openssl rand -hex 16
 ```
 
-Windows PowerShell:
+Windows PowerShell (apenas referência):
 
 ```powershell
+# NOTA: Este guia foca em Linux. Use openssl no Linux/macOS.
 -join (1..16 | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
 ```
 
@@ -113,9 +128,10 @@ MANAGER_WEB_PORT=8090
 
 ---
 
-## 3. Subir os Containers
+## 3. Subir os Containers (Linux)
 
 ```bash
+# Na raiz do repositório
 docker compose up -d
 ```
 
@@ -127,7 +143,9 @@ docker compose up -d servidorl2 manager-web
 
 ---
 
-## 4. Verificar Conexões
+## 4. Verificar Conexões (Linux)
+
+No Linux, teste de porta via `/dev/tcp`:
 
 ```bash
 # Porta 2106: LoginServer cliente
@@ -140,39 +158,77 @@ timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/7777' && echo '7777 OK'
 docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES;"
 ```
 
+Alternativa usando `ss` (Linux):
+
+```bash
+# Verificar se porta 2106 está ouvindo
+ss -lntp | grep ':2106'
+
+# Verificar conectividade
+timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/2106' && echo '2106 OK'
+```
+
 ---
 
 ## 5. Cliente
 
-- Ajuste `ipconfig.xml` com o IP do host
+- Ajuste `ipconfig.xml` com o IP do host (edite no Linux com `nano ipconfig.xml` ou `vim ipconfig.xml`)
 - Porta do game vem do LoginServer (7777)
 - Painel: `http://localhost:8090` (usuário `admin` + senha do `.env`)
+- Para acessar de outra máquina da LAN, use o IP local do servidor
 
 ---
 
-## 6. Troubleshooting
+## 6. Troubleshooting (Linux)
 
-- **Porta em uso**: troque `DB_PORT`/`MANAGER_WEB_PORT` ou libere a porta
-- **Painel não inicia**: verify `MANAGER_WEB_PASSWORD` no `.env`
-- **Data/hora errada**: ajuste `TZ` no `.env`
-- **Cliente não conecta**: verifique `ipconfig.xml` e firewall
-
----
-
-## 7. Operação do Dia a Dia
+No Linux, verifique logs e permissões:
 
 ```bash
-docker compose ps                              # estado
-docker compose logs -f servidorl2              # logs do jogo
-docker compose logs -f db                      # logs do MySQL
-docker compose logs -f manager-web             # ações do painel
+# Verificar estado dos containers
+docker compose ps
 
-docker compose stop servidorl2                 # parar jogo (mantém db)
-docker compose start servidorl2                # subir jogo
-docker compose restart servidorl2              # reiniciar jogo
+# Ver logs do jogo
+docker compose logs -f servidorl2
+
+# Ver logs do MySQL
+docker compose logs -f db
+
+# Verificar se porta está em uso
+ss -lntp | grep -E ':(2106|7777|3306|8090)\b'
+
+# Se porta ocupada, identificar processo
+sudo ss -tulpn | grep :3306
+# ou
+sudo lsof -i :3306
 ```
 
-Configs em `servidorl2/` são bind mount: edite no host e reinicie o `servidorl2`. Depois de alterar `.env` ou qualquer `Dockerfile`, refaça:
+Problemas comuns e soluções no Linux:
+
+- **Porta em uso**: `troque DB_PORT/MaNAGER_WEB_PORT ou libere a porta` (use `sudo fuser -k 3306/tcp`)
+- **Painel não inicia**: `verify MANAGER_WEB_PASSWORD no .env`
+- **Data/hora errada**: `ajuste TZ no .env e execute `docker compose up -d``
+- **Cliente não conecta**: `verifique ipconfig.xml e firewall (iptables)`
+
+---
+
+## 7. Operação do Dia a Dia (Linux)
+
+```bash
+# Estado dos containers
+docker compose ps
+
+# Logs em tempo real
+docker compose logs -f servidorl2    # logs do jogo
+docker compose logs -f db             # logs do MySQL
+docker compose logs -f manager-web    # ações do painel
+
+# Controles
+docker compose stop servidorl2        # parar jogo (mantém db)
+docker compose start servidorl2       # subir jogo
+docker compose restart servidorl2     # reiniciar jogo
+```
+
+Após alterações no `.env` ou Dockerfiles:
 
 ```bash
 docker compose up --build -d
@@ -182,68 +238,78 @@ O painel web faz start/stop/restart e mostra logs sem precisar de SSH: [manager-
 
 ---
 
-## 8. Parar e Reinicializar
+## 8. Parar e Reinicializar (Linux)
 
 ```bash
-docker compose down        # para os containers; mantém ./mysql/
-docker compose down -v     # também não apaga ./mysql/ (e bind mount, não volume nomeado)
+# Para containers, mantendo volume MySQL
+docker compose down
+
+# Parar TUDO, incluindo volumes nomeado
+docker compose down -v
 ```
 
-Para recriar o banco do zero, mova o diretório (não apague sem backup) e suba de novo.
+Para recriar o banco do zero, mova o diretório (não apague sem backup) e suba de novo:
+
+```bash
+# Mover diretório antigo (backup)
+mv mysql "mysql.bak-$(date +%F-%H%M)"
+
+# Subir novamente
+docker compose up -d
+```
 
 ---
 
-## 9. DNS e Domínio (Publicação)
-
-### Subdomínios Separados (Recomendado)
-
-Dois subdomínios apontando para o mesmo IP público, separando login e game:
-
-| Subdomínio          | Tipo | Valor (exemplo) | Porta | Uso                   |
-|---------------------|------|-----------------|-------|-----------------------|
-| `login.<dominio>`   | A    | `203.0.113.10`  | 2106  | LoginServer (cliente) |
-| `game.<dominio>`    | A    | `203.0.113.10`  | 7777  | GameServer (cliente)  |
-
-Alternativa com domínio único: `jogar.<dominio>` com portas `2106` e `7777`.
-O cliente Interlude aceita um host de login; a porta do game vem do login server.
+## 9. DNS e Domínio (Publicação em Linux)
 
 ### Registros DNS
 
-```
-login.<dominio>.  3600  IN  A  <IP_PUBLICO>
-game.<dominio>.   3600  IN  A  <IP_PUBLICO>
-```
+No Linux, pode usar `dig` ou `nsupdate` para gerenciar DNS:
 
-IPv6 opcional:
+```bash
+# Verificar resolução DNS
+dig login.meudominio.com.br
 
-```
-login.<dominio>.  3600  IN  AAAA  <IPV6_PUBLICO>
-game.<dominio>.   3600  IN  AAAA  <IPV6_PUBLICO>
+# Adicionar registro (exemplo com nsupdate - requer configuração)
 ```
 
-### Firewall (Host)
+### Subdomínios Separados (Recomendado para Linux)
 
-Liberar apenas o que o cliente precisa:
+Dois subdomínios apontando para o mesmo IP público:
 
-| Porta | Protocolo | Origem | Destino        |
-|-------|-----------|--------|----------------|
-| 2106  | TCP/UDP   | internet | LoginServer  |
-| 7777  | TCP/UDP   | internet | GameServer   |
-| 9014  | —         | não expor | rede Docker |
-| 3306  | TCP       | IPs admin | MySQL no host (interno: 3306) |
+| Subdomínio          | Tipo | Porta | Uso                   |
+|---------------------|------|-------|-----------------------|
+| `login.<dominio>`   | A    | 2106  | LoginServer (cliente) |
+| `game.<dominio>`    | A    | 7777  | GameServer (cliente)  |
 
-### Checklist de Publicação
+### Firewall (Linux - iptables/nftables)
 
-1. Criar registros A/AAAA `login` e `game`.
-2. Preencher `ipconfig.xml` com o IP público.
-3. Liberar 2106 e 7777 no firewall/roteador (port forwarding se host local).
-4. Subir com `docker compose up -d`.
-5. Testar conexão do cliente em `login.<dominio>:2106`.
-6. Conferir logs: `docker compose logs -f servidorl2`.
+No Linux, use `iptables` ou `nft` para liberar portas:
+
+```bash
+# Com iptables (exemplo)
+sudo iptables -A INPUT -p tcp --dport 2106 -j ACCEPT
+sudo iptables -A INPUT -p tcp --dport 7777 -j ACCEPT
+sudo iptables -A INPUT -p tcp --dport 3306 -s <IP_ADMIN> -j ACCEPT
+
+# Ou com nft (mais moderno)
+sudo nft add rule ip filter INPUT tcp dport 2106 accept
+sudo nft add rule ip filter INPUT tcp dport 7777 accept
+sudo nft add rule ip filter INPUT tcp dport 3306 ip saddr <IP_ADMIN> accept
+```
+
+### Checklist de Publicação (Linux)
+
+1. Criar registros A/AAAA `login` e `game` no DNS
+2. Preencher `ipconfig.xml` com o IP público (edite com `nano` ou `vim`)
+3. Liberar 2106 e 7777 no firewall/roteador (usando `iptables` ou interface do roteador)
+4. Subir com `docker compose up -d`
+5. Testar conexão do cliente em `login.<dominio>:2106`
+6. Conferir logs: `docker compose logs -f servidorl2`
 
 ---
 
-## 10. Configurações do Servidor
+## 10. Configurações do Servidor (Linux)
 
 ### Arquivos de Configuração
 
@@ -251,14 +317,14 @@ Liberar apenas o que o cliente precisa:
 - `servidorl2/game/config/Server.ini` e `servidorl2/login/config/LoginServer.ini`: `LoginHost`/`GameserverHostname` continuam `servidorl2` (nome Docker).
 - Cliente Interlude: `l2.ini`/`system` aponta para `login.<dominio>` (ou IP) na porta 2106. Clientes antigos podem exigir IP literal em vez de domínio.
 
-### Painel Web
+### Painel Web (Linux)
 
 - Acesso: `http://<IP_DO_HOST>:8090` ou `http://login.<dominio>:8090`
 - Usuário: `admin`
 - Senha: definida no `.env` (`MANAGER_WEB_PASSWORD`)
 - Caso a senha esteja vazia ou errada: gere nova senha no `.env` e rode `docker compose up -d --build manager-web`
 
-### Tabela de Portas Resumo
+### Tabela de Portas Resumo (Linux)
 
 | Porta | Uso Padrão | Variável de Ambiente | Observação |
 |-------|------------|---------------------|-----------|
