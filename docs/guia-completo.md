@@ -122,6 +122,7 @@ Referencia completa: [manager-web.md](manager-web.md).
 - Ajuste `ipconfig.xml` com o IP do host
 - Painel: `http://localhost:8090` (admin + senha do .env)
 - Porta do game = 7777 (vinda do LoginServer)
+- Downloads de clients (Interlude e outras cronologias): [clientes.md](clientes.md)
 
 ## 7.Troubleshooting (Linux)
 

@@ -37,6 +37,7 @@ docs/                         # documentacao
 ## Documentacao
 
 - [Guia L2J Mobius - Linux](docs/guia-completo.md) — instalacao, configuracao, portas, troubleshooting (focado em comandos Linux)
+- [Clients Lineage 2](docs/clientes.md) — downloads por cronologia e setup do client Interlude
 - [Painel Web](docs/manager-web.md) — containers, logs e contas
 - [Dominios e subdominios](docs/dominios.md) — DNS, firewall, `ipconfig.xml`
 - [Access level do servidor](docs/access-levels.md) — niveis de conta e GM
