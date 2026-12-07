@@ -60,6 +60,38 @@ timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/7777' && echo '7777 OK'
 docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES;"
 ```
 
+### Logs: confirmar que LoginServer e GameServer subiram
+
+Os dois processos rodam no mesmo container `servidorl2`, então um unico `docker compose logs` mostra os dois. Marcadores de sucesso:
+
+```text
+Listening for GameServers on servidorl2:9014
+LoginServer: is now listening on: servidorl2:2106
+GameServer: Server loaded in 13 seconds.
+LoginServerThread: Connecting to login on servidorl2:9014
+LoginServerThread: Registered on login as Server 2: Sieghardt
+```
+
+LoginServer (escuta do cliente na 2106 e registro de GameServers na 9014):
+
+```bash
+docker compose logs servidorl2 | grep -E 'Listening for GameServers|LoginServer: is now listening'
+```
+
+GameServer (inicio, carregamento e registro no LoginServer):
+
+```bash
+docker compose logs servidorl2 | grep -E 'GameServer: (Started|Server loaded)|LoginServerThread: (Connecting|Registered)'
+```
+
+Ao vivo, os dois juntos (com erros):
+
+```bash
+docker compose logs -f servidorl2 | grep --line-buffered -E 'is now listening|Listening for GameServers|Server loaded|Registered on login|ERROR|Exception'
+```
+
+Se aparecer `Server loaded` mas nao `Registered on login`, o GameServer subiu porem nao registrou no LoginServer: verifique `servidorl2:9014` e os erros no log.
+
 ## 5.Cliente
 
 - Ajuste `ipconfig.xml` com o IP do host
