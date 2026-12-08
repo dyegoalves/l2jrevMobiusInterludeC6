@@ -23,17 +23,18 @@ Guia completo, verificacao e troubleshooting (focado em Linux):
 ## Estrutura
 
 ```
-docker-compose.yml            # orquestra db + servidorl2
+docker-compose.yml            # orquestra db + servidorl2 + manager-web
 Dockerfile                    # imagem do servidor (JDK 21 + entrypoint)
-.env.example                  # credenciais do banco (copie para .env)
+.env.example                  # variaveis de ambiente (copie para .env)
 servidorl2/                   # conteudo do servidor (versionado no git)
-servidor-interludel2.zip      # zip de versao antigo (obsoleto, ver docs/distribuicao.md)
 mysql/                        # dados do MySQL (gerado, ignorado no git)
-manager-web/                    # painel web (containers, logs, contas)
+manager-web/                  # painel web (containers, logs, contas)
 docs/                         # documentacao
 ```
 
 ## Documentacao
+
+Indice completo: [docs/README.md](docs/README.md)
 
 - [Guia L2J Mobius - Linux](docs/guia-completo.md) — instalacao, configuracao, portas, troubleshooting (focado em comandos Linux)
 - [Clients Lineage 2](docs/clientes.md) — downloads por cronologia e setup do client Interlude

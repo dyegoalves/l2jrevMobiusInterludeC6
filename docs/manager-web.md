@@ -46,6 +46,7 @@ Containers gerenciados: `servidorl2` e `db`. Senha de conta e gravada como
 | `MANAGER_WEB_PORT`     | `8090`                | porta publicada no host           |
 | `MYSQL_DATABASE`       | `l2servidor`          | banco usado para contas           |
 | `MANAGER_API_URL`      | `http://servidorl2:8091` | API interna do GameServer (`ManagerApi.java`) |
+| `MANAGER_API_PORT`     | `8091`                | porta que o GameServer escuta (interna, nao exposta) |
 | `MANAGER_API_TOKEN`    | `l2manager-internal-token` | token compartilhado com `servidorl2` (troque em `.env`) |
 | `TZ`                   | `America/Sao_Paulo`   | fuso do container                 |
 

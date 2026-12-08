@@ -15,7 +15,8 @@ O conteudo de `servidorl2/` esta versionado direto no git.
 | Caminho | Motivo |
 |---|---|
 | `servidorl2/game/log/` | runtime (logs do GameServer) |
-| `mysql/` | dados do MySQL (volume local) |
+| `mysql/`, `mysql.bak*/` | dados do MySQL (volume local) |
+| `.env` | credenciais locais |
 
 ## Fluxo de versao
 
@@ -23,6 +24,3 @@ Editar `servidorl2/` → `git add` → commitar.
 
 Clonando em outra maquina, `docker compose up --build` ja funciona
 (o `Dockerfile` le de `servidorl2/` direto).
-
-> Obsoleto: `create_zip.sh` e `servidor-interludel2.zip` sao o mecanismo
-> antigo de versao (zip). Mantidos por enquanto.
