@@ -1,6 +1,6 @@
 'use strict';
 
-import { confirmDialog, promptDialog, formDialog } from './dialog.js';
+import { confirmDialog, promptDialog, formDialog, contentDialog } from './dialog.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -72,6 +72,14 @@ function toast(message, isError = false) {
   els.toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { els.toast.hidden = true; }, 5000);
+
+  const notices = document.querySelectorAll('.modal .modal-notice');
+  const activeNotice = notices[notices.length - 1];
+  if (activeNotice) {
+    activeNotice.textContent = message;
+    activeNotice.classList.toggle('error', isError);
+    activeNotice.hidden = false;
+  }
 }
 
 async function api(path, options = {}) {
@@ -164,6 +172,26 @@ const SERVICE_ICONS = {
   db:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
 };
+
+const ACTION_PATHS = {
+  key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
+  pencil: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+};
+
+function iconButton(label, paths, handler, variant = 'ghost') {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `icon ${variant}`;
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  btn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths}"/></svg>`;
+  btn.addEventListener('click', handler);
+  return btn;
+}
 
 function renderServices(services) {
   els.services.replaceChildren();
@@ -325,22 +353,12 @@ function renderAccounts(accounts) {
 
     const actions = document.createElement('td');
     actions.className = 'actions';
-    const pass = document.createElement('button');
-    pass.className = 'ghost';
-    pass.textContent = 'Senha';
-    pass.addEventListener('click', () => resetPassword(account.login));
-    const access = document.createElement('button');
-    access.className = 'ghost';
-    access.textContent = 'Access';
-    access.addEventListener('click', () => setAccess(account));
-    actions.append(pass, access);
+    actions.append(
+      iconButton('Editar conta', ACTION_PATHS.pencil, () => openAccountModal(account))
+    );
 
     if (account.login.toLowerCase() !== currentUser.toLowerCase()) {
-      const remove = document.createElement('button');
-      remove.className = 'danger';
-      remove.textContent = 'Remover';
-      remove.addEventListener('click', () => removeAccount(account.login));
-      actions.append(remove);
+      actions.append(iconButton('Remover conta', ACTION_PATHS.trash, () => removeAccount(account.login), 'danger'));
     }
     row.append(actions);
     els.accounts.append(row);
@@ -353,23 +371,153 @@ async function refreshAccounts() {
   renderAccounts(data.accounts);
 }
 
-async function resetPassword(login) {
-  const password = await promptDialog({
-    title: `Nova senha de ${login}`,
-    message: 'Entre 4 e 32 caracteres.',
-    confirmText: 'Salvar',
-    field: { label: 'Senha', type: 'password', placeholder: 'nova senha', required: true },
-  });
-  if (password === null) return;
-  try {
-    await api(`/api/accounts/${encodeURIComponent(login)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ password }),
-    });
-    toast(`senha de ${login} atualizada`);
-  } catch (err) {
-    toast(err.message, true);
+function fieldRow(labelText, input) {
+  const label = document.createElement('label');
+  label.className = 'modal-field';
+  label.append(document.createTextNode(labelText), input);
+  return label;
+}
+
+function accessSelect(value) {
+  const select = document.createElement('select');
+  const groups = new Map();
+  for (const option of ACCESS_LEVELS) {
+    const item = document.createElement('option');
+    item.value = option.value;
+    item.textContent = option.label;
+    if (option.group) {
+      if (!groups.has(option.group)) {
+        const group = document.createElement('optgroup');
+        group.label = option.group;
+        groups.set(option.group, group);
+        select.append(group);
+      }
+      groups.get(option.group).append(item);
+    } else {
+      select.append(item);
+    }
   }
+  select.value = String(value);
+  return select;
+}
+
+function openAccountModal(account) {
+  const wrap = document.createElement('div');
+
+  const meta = document.createElement('p');
+  meta.className = 'modal-message';
+  meta.textContent = `Ultimo IP ${account.lastIP || '-'} · ultimo acesso ${
+    account.lastactive ? new Date(account.lastactive).toLocaleString() : '-'
+  } · criada ${account.created || '-'}`;
+  wrap.append(meta);
+
+  const login = document.createElement('input');
+  login.type = 'text';
+  login.value = account.login;
+  login.maxLength = 16;
+  login.required = true;
+
+  const access = accessSelect(account.accessLevel);
+
+  const password = document.createElement('input');
+  password.type = 'password';
+  password.placeholder = 'deixe vazio para manter';
+
+  wrap.append(fieldRow('Login', login), fieldRow('Access level', access), fieldRow('Nova senha', password));
+
+  const section = document.createElement('p');
+  section.className = 'modal-section';
+  section.textContent = 'Personagens';
+
+  const tbody = document.createElement('tbody');
+  const table = document.createElement('table');
+  table.className = 'modal-table';
+  table.append(tbody);
+  wrap.append(section, table);
+
+  const fillChars = (chars) => {
+    tbody.replaceChildren();
+    if (!chars.length) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 3;
+      cell.textContent = 'conta sem personagens';
+      row.append(cell);
+      tbody.append(row);
+      return;
+    }
+    for (const char of chars) {
+      const row = document.createElement('tr');
+
+      const name = document.createElement('td');
+      name.textContent = char.name;
+
+      const level = document.createElement('td');
+      level.textContent = `lvl ${char.level}${char.online ? ' · online' : ''}`;
+
+      const actions = document.createElement('td');
+      actions.className = 'right';
+      actions.append(iconButton('Renomear personagem', ACTION_PATHS.pencil, async () => {
+        const value = await promptDialog({
+          title: `Novo nome de ${char.name}`,
+          message: '1 a 16 caracteres, apenas letras e numeros. O personagem precisa estar offline.',
+          confirmText: 'Salvar',
+          field: { label: 'Nome', value: char.name, maxLength: 16 },
+        });
+        if (value === null || value === char.name) return;
+        try {
+          await api(`/api/chars/${char.charId}`, { method: 'PATCH', body: JSON.stringify({ name: value }) });
+          toast(`${char.name} -> ${value}`);
+          await loadChars();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }));
+
+      row.append(name, level, actions);
+      tbody.append(row);
+    }
+  };
+
+  const loadChars = async () => {
+    try {
+      const { chars } = await api(`/api/accounts/${encodeURIComponent(account.login)}/chars`);
+      fillChars(chars);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+  loadChars();
+
+  contentDialog({
+    title: `Conta ${account.login}`,
+    content: wrap,
+    confirmText: 'Salvar',
+    wide: true,
+    onSubmit: async () => {
+      const body = {};
+      if (login.value.trim() !== account.login) body.login = login.value.trim();
+      if (Number(access.value) !== account.accessLevel) body.accessLevel = Number(access.value);
+      if (password.value) body.password = password.value;
+      if (!Object.keys(body).length) {
+        toast('nada alterado');
+        return false;
+      }
+      try {
+        await api(`/api/accounts/${encodeURIComponent(account.login)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        });
+        toast(`conta ${account.login} atualizada`);
+        await refreshAccounts();
+        return true;
+      } catch (err) {
+        toast(err.message, true);
+        return false;
+      }
+    },
+    onError: () => {},
+  });
 }
 
 async function removeAccount(login) {
@@ -383,32 +531,6 @@ async function removeAccount(login) {
   try {
     await api(`/api/accounts/${encodeURIComponent(login)}`, { method: 'DELETE' });
     toast(`conta ${login} removida`);
-    await refreshAccounts();
-  } catch (err) {
-    toast(err.message, true);
-  }
-}
-
-async function setAccess(account) {
-  const value = await promptDialog({
-    title: `Access level de ${account.login}`,
-    message: 'Valor entre -1 e 100.',
-    confirmText: 'Salvar',
-    closeOnBackdrop: false,
-    field: {
-      label: 'Access level',
-      type: 'select',
-      value: String(account.accessLevel),
-      options: ACCESS_LEVELS,
-    },
-  });
-  if (value === null) return;
-  try {
-    await api(`/api/accounts/${encodeURIComponent(account.login)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ accessLevel: Number(value) }),
-    });
-    toast(`access de ${account.login} atualizado`);
     await refreshAccounts();
   } catch (err) {
     toast(err.message, true);

@@ -20,6 +20,10 @@ de acesso (nao e dado de teste).
 ## Observacoes
 
 - `childAccess`: cada nivel herda os comandos do anterior (70 herda 60, 60 herda 50, ...).
-- O access level fica em `accounts.accessLevel` (conta), nao por personagem.
+- Existem duas colunas: `accounts.accessLevel` (conta) e `characters.accesslevel`
+  (personagem). **O GameServer usa a do personagem** (`SELECT * FROM characters` no
+  login), entao as duas precisam estar iguais. O painel `manager-web` atualiza as duas.
+  Ao criar um personagem novo ele nasce com `accesslevel=0`; reaplique o nivel pela
+  conta no painel depois de cria-lo.
 - `127` so e usado se `EverybodyHasAdminRights = True` no `General.ini` (padrao `False`).
 - O dashboard (`manager-web`) oferece todos os niveis acima no select, incluindo `-1`.

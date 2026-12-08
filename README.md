@@ -41,4 +41,5 @@ docs/                         # documentacao
 - [Painel Web](docs/manager-web.md) — containers, logs e contas
 - [Dominios e subdominios](docs/dominios.md) — DNS, firewall, `ipconfig.xml`
 - [Access level do servidor](docs/access-levels.md) — niveis de conta e GM
+- [Comandos do jogador](docs/comandos.md) — `/gocity`, `/unstuck` e patch do `commandname-e.dat`
 - [Distribuicao](docs/distribuicao.md) — gerar o zip de versao

@@ -49,3 +49,7 @@ Apos editar `ipconfig.xml`, reinicie com `docker compose restart servidorl2` e t
 ## Seguranca
 
 Os downloads sao de um site de terceiros: confira a extensao, o tamanho e rode um antivirus antes de executar qualquer launcher. Nao use clients de cronologias diferentes neste servidor, pois a versao do protocolo nao corresponde.
+
+## Comandos do jogador
+
+Os nomes dos comandos digitados com `/` ficam no client (`System/commandname-e.dat`), nao no servidor. Como criar um comando novo (ex.: `/gocity`) esta em [comandos.md](comandos.md).

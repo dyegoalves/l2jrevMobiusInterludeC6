@@ -24,12 +24,15 @@ function openDialog(options) {
     danger = false,
     mode = 'confirm',
     closeOnBackdrop = true,
+    content = null,
+    hideCancel = false,
   } = options;
 
   return new Promise((resolve) => {
     const previousFocus = document.activeElement;
     const backdrop = build('div', 'modal-backdrop');
     const modal = build('div', 'modal');
+    if (options.wide) modal.classList.add('wide');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
 
@@ -37,8 +40,12 @@ function openDialog(options) {
     heading.id = `modal-title-${Date.now()}`;
     modal.setAttribute('aria-labelledby', heading.id);
 
+    const notice = build('div', 'modal-notice');
+    notice.hidden = true;
+
     const form = build('form', 'modal-form');
     if (message) form.append(build('p', 'modal-message', message));
+    if (content) form.append(content);
 
     const inputs = [];
     for (const field of fields) {
@@ -88,9 +95,10 @@ function openDialog(options) {
     const confirm = build('button', danger ? 'danger' : '', confirmText);
     confirm.type = 'submit';
     actions.append(cancel, confirm);
+    if (hideCancel) cancel.remove();
     form.append(actions);
 
-    modal.append(heading, form);
+    modal.append(heading, notice, form);
     backdrop.append(modal);
 
     let settled = false;
@@ -126,9 +134,21 @@ function openDialog(options) {
     backdrop.addEventListener('mousedown', (event) => {
       if (closeOnBackdrop && event.target === backdrop) close(cancelValue);
     });
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!form.reportValidity()) return;
+      if (options.onSubmit) {
+        confirm.disabled = true;
+        try {
+          const result = await options.onSubmit();
+          if (result !== false) close(result === undefined ? true : result);
+        } catch (err) {
+          if (options.onError) options.onError(err);
+        } finally {
+          confirm.disabled = false;
+        }
+        return;
+      }
       close(collect());
     });
 
@@ -149,4 +169,8 @@ export function promptDialog(options) {
 
 export function formDialog(options) {
   return openDialog({ ...options, mode: 'form' });
+}
+
+export function contentDialog(options) {
+  return openDialog({ ...options, mode: 'confirm', hideCancel: !options.onSubmit, confirmText: options.confirmText || 'Fechar' });
 }

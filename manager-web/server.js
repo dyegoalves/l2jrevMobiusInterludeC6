@@ -47,6 +47,7 @@ const CONTAINERS = {
 };
 const ACTIONS = new Set(['start', 'stop', 'restart']);
 const LOGIN_RE = /^[A-Za-z0-9]{4,16}$/;
+const CHAR_NAME_RE = /^[A-Za-z0-9]{1,16}$/;
 
 function run(cmd, args, timeout = 30000) {
   return new Promise((resolve, reject) => {
@@ -290,8 +291,19 @@ async function updateAccount(login, body) {
     throw e;
   }
   const sets = [];
+  let level;
+  let newLogin;
+  if (body.login !== undefined) {
+    newLogin = String(body.login);
+    if (!LOGIN_RE.test(newLogin)) throw new Error('novo login: 4 a 16 caracteres alfanumericos');
+    if (newLogin.toLowerCase() !== login.toLowerCase() && (await accountExists(newLogin))) {
+      const e = new Error('login ja existe');
+      e.status = 409;
+      throw e;
+    }
+  }
   if (body.accessLevel !== undefined) {
-    const level = Number(body.accessLevel);
+    level = Number(body.accessLevel);
     if (!Number.isInteger(level) || level < -1 || level > 100) {
       throw new Error('accessLevel: -1 a 100');
     }
@@ -303,9 +315,68 @@ async function updateAccount(login, body) {
     const hash = crypto.createHash('sha1').update(password).digest('base64');
     sets.push(`password='${hash}'`);
   }
-  if (!sets.length) throw new Error('nada para atualizar');
-  await sql(`UPDATE accounts SET ${sets.join(', ')} WHERE login='${sqlQuote(login)}'`);
-  return { login };
+  if (newLogin !== undefined && newLogin.toLowerCase() !== login.toLowerCase()) {
+    // characters.account_name referencia o login: renomear as duas tabelas juntas.
+    await sql(
+      `UPDATE accounts SET login='${sqlQuote(newLogin)}' WHERE login='${sqlQuote(login)}';` +
+      `UPDATE characters SET account_name='${sqlQuote(newLogin)}' WHERE account_name='${sqlQuote(login)}'`
+    );
+  }
+  const target = newLogin !== undefined ? newLogin : login;
+  if (sets.length) {
+    await sql(`UPDATE accounts SET ${sets.join(', ')} WHERE login='${sqlQuote(target)}'`);
+  }
+  if (level !== undefined) {
+    // O GameServer le o nivel do personagem (characters.accesslevel), nao da conta.
+    await sql(`UPDATE characters SET accesslevel=${level} WHERE account_name='${sqlQuote(target)}'`);
+  }
+  return { login: target };
+}
+
+async function listChars(login) {
+  if (!LOGIN_RE.test(login)) throw new Error('login invalido');
+  const out = await sql(
+    'SELECT charId, char_name, level, accesslevel, online FROM characters ' +
+    `WHERE account_name='${sqlQuote(login)}' ORDER BY createDate`
+  );
+  return out.split('\n').filter(Boolean).map((line) => {
+    const [charId, name, level, accessLevel, online] = line.split('\t');
+    return {
+      charId: Number(charId),
+      name,
+      level: Number(level),
+      accessLevel: Number(accessLevel),
+      online: online === '1',
+    };
+  });
+}
+
+async function renameChar(charId, body) {
+  const id = Number(charId);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('charId invalido');
+  const name = String(body.name || '');
+  if (!CHAR_NAME_RE.test(name)) throw new Error('nome: 1 a 16 caracteres, apenas letras e numeros');
+  const current = (await sql(`SELECT char_name, online FROM characters WHERE charId=${id}`)).trim();
+  if (!current) {
+    const e = new Error('personagem nao encontrado');
+    e.status = 404;
+    throw e;
+  }
+  if (current.split('\t')[1] === '1') {
+    const e = new Error('personagem online; desconecte antes de renomear');
+    e.status = 409;
+    throw e;
+  }
+  const dup = Number(
+    (await sql(`SELECT COUNT(*) FROM characters WHERE char_name='${sqlQuote(name)}' AND charId<>${id}`)).trim()
+  );
+  if (dup > 0) {
+    const e = new Error('nome ja existe');
+    e.status = 409;
+    throw e;
+  }
+  await sql(`UPDATE characters SET char_name='${sqlQuote(name)}' WHERE charId=${id}`);
+  return { charId: id, name };
 }
 
 async function deleteAccount(login, currentUser) {
@@ -416,6 +487,21 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/accounts') {
       const accounts = await listAccounts((url.searchParams.get('q') || '').trim());
       json(res, 200, { accounts });
+      return;
+    }
+
+    if (req.method === 'GET' && /^\/api\/accounts\/[^/]+\/chars$/.test(pathname)) {
+      const login = decodeURIComponent(pathname.split('/')[3] || '');
+      const chars = await listChars(login);
+      json(res, 200, { chars });
+      return;
+    }
+
+    if (req.method === 'PATCH' && pathname.startsWith('/api/chars/')) {
+      const charId = decodeURIComponent(pathname.split('/')[3] || '');
+      const char = await renameChar(charId, await readBody(req));
+      console.log(new Date().toISOString(), 'char rename', char.charId, char.name, session.user);
+      json(res, 200, { char });
       return;
     }
 
