@@ -180,6 +180,8 @@ const ACTION_PATHS = {
   users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
   pencil: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  levelUp: 'M12 19V5M5 12l7-7 7 7',
+  kick: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 };
 
 function iconButton(label, paths, handler, variant = 'ghost') {
@@ -457,22 +459,72 @@ function openAccountModal(account) {
 
       const actions = document.createElement('td');
       actions.className = 'right';
-      actions.append(iconButton('Renomear personagem', ACTION_PATHS.pencil, async () => {
-        const value = await promptDialog({
-          title: `Novo nome de ${char.name}`,
-          message: '1 a 16 caracteres, apenas letras e numeros. O personagem precisa estar offline.',
-          confirmText: 'Salvar',
-          field: { label: 'Nome', value: char.name, maxLength: 16 },
-        });
-        if (value === null || value === char.name) return;
-        try {
-          await api(`/api/chars/${char.charId}`, { method: 'PATCH', body: JSON.stringify({ name: value }) });
-          toast(`${char.name} -> ${value}`);
-          await loadChars();
-        } catch (err) {
-          toast(err.message, true);
-        }
-      }));
+      if (char.online) {
+        actions.append(
+          iconButton('Desconectar personagem', ACTION_PATHS.kick, async () => {
+            const ok = await confirmDialog({
+              title: `Desconectar ${char.name}?`,
+              message: 'O jogador sera desconectado do jogo imediatamente para permitir alteracoes.',
+              confirmText: 'Desconectar',
+              danger: true,
+            });
+            if (!ok) return;
+            try {
+              await api(`/api/chars/${char.charId}/kick`, { method: 'POST' });
+              toast(`${char.name} desconectado`);
+              await loadChars();
+            } catch (err) {
+              toast(err.message, true);
+            }
+          }, 'danger'),
+        );
+      }
+      actions.append(
+        iconButton('Alterar nivel', ACTION_PATHS.levelUp, async () => {
+          const value = await promptDialog({
+            title: `Nivel de ${char.name}`,
+            message: 'Informe um nivel de 1 a 80. Se estiver online, sera desconectado automaticamente.',
+            confirmText: 'Salvar',
+            field: { label: 'Nivel', type: 'number', min: 1, max: 80, value: String(char.level) },
+          });
+          if (value === null) return;
+          const nextLevel = Number(value);
+          if (!Number.isInteger(nextLevel) || nextLevel < 1 || nextLevel > 80) {
+            toast('nivel deve ser inteiro de 1 a 80', true);
+            return;
+          }
+          if (nextLevel === char.level) return;
+          try {
+            const { char: updated } = await api(`/api/chars/${char.charId}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ level: nextLevel }),
+            });
+            toast(`${char.name}: lvl ${char.level} -> ${nextLevel}${updated.kicked ? ' (desconectado)' : ''}`);
+            await loadChars();
+          } catch (err) {
+            toast(err.message, true);
+          }
+        }),
+        iconButton('Renomear personagem', ACTION_PATHS.pencil, async () => {
+          const value = await promptDialog({
+            title: `Novo nome de ${char.name}`,
+            message: '1 a 16 caracteres, apenas letras e numeros. Se estiver online, sera desconectado automaticamente.',
+            confirmText: 'Salvar',
+            field: { label: 'Nome', value: char.name, maxLength: 16 },
+          });
+          if (value === null || value === char.name) return;
+          try {
+            const { char: updated } = await api(`/api/chars/${char.charId}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ name: value }),
+            });
+            toast(`${char.name} -> ${value}${updated.kicked ? ' (desconectado)' : ''}`);
+            await loadChars();
+          } catch (err) {
+            toast(err.message, true);
+          }
+        }),
+      );
 
       row.append(name, level, actions);
       tbody.append(row);

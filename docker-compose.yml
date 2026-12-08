@@ -34,6 +34,8 @@ services:
     container_name: servidorl2
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
+      MANAGER_API_TOKEN: ${MANAGER_API_TOKEN:-l2manager-internal-token}
+      MANAGER_API_PORT: ${MANAGER_API_PORT:-8091}
     volumes:
       - ./servidorl2:/app/servidorl2
     init: true
@@ -60,6 +62,8 @@ services:
       MANAGER_WEB_USER: ${MANAGER_WEB_USER:-admin}
       MANAGER_WEB_PASSWORD: ${MANAGER_WEB_PASSWORD:-}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
+      MANAGER_API_URL: ${MANAGER_API_URL:-http://servidorl2:8091}
+      MANAGER_API_TOKEN: ${MANAGER_API_TOKEN:-l2manager-internal-token}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:

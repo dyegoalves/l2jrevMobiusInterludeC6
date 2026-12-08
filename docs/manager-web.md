@@ -32,7 +32,7 @@ Notificacoes (sucesso/erro) sao exibidas tanto no toast global quanto diretament
 | Area      | O que faz                                                        |
 |-----------|------------------------------------------------------------------|
 | Servidor  | estado/health/portas, iniciar-parar-reiniciar, botao Logs por servico; acao do painel aparece em destaque por 10s e o log volta ao normal |
-| Contas    | listar/buscar, criar, editar em modal unico (login, access level, nova senha, personagens com renomear) e remover em um clique |
+| Contas    | listar/buscar, criar, editar em modal unico (login, access level, nova senha, personagens com desconectar, alterar nivel e renomear) e remover em um clique |
 
 Containers gerenciados: `servidorl2` e `db`. Senha de conta e gravada como
 `Base64(SHA1(senha))`, formato do LoginServer Interlude.
@@ -45,6 +45,8 @@ Containers gerenciados: `servidorl2` e `db`. Senha de conta e gravada como
 | `MANAGER_WEB_PASSWORD` | (obrigatoria)         | senha do painel                   |
 | `MANAGER_WEB_PORT`     | `8090`                | porta publicada no host           |
 | `MYSQL_DATABASE`       | `l2servidor`          | banco usado para contas           |
+| `MANAGER_API_URL`      | `http://servidorl2:8091` | API interna do GameServer (`ManagerApi.java`) |
+| `MANAGER_API_TOKEN`    | `l2manager-internal-token` | token compartilhado com `servidorl2` (troque em `.env`) |
 | `TZ`                   | `America/Sao_Paulo`   | fuso do container                 |
 
 ## API
@@ -63,7 +65,8 @@ Rotas usam o cookie de sessao criado em `/api/login`.
 | POST   | `/api/accounts`                         | `{login, password, accessLevel}` |
 | PATCH  | `/api/accounts/<login>`                 | `{password?, accessLevel?, login?}` (login renomeia conta + `characters.account_name`) |
 | GET    | `/api/accounts/<login>/chars`           | personagens da conta (`charId`, nome, level, access, online) |
-| PATCH  | `/api/chars/<charId>`                   | `{name}` renomeia o personagem (1-16 letras/numeros, precisa estar offline) |
+| PATCH  | `/api/chars/<charId>`                   | `{name?, level?}` altera nome (1-16 letras/numeros) e/ou nivel (`1..80` com `exp`); se online, desconecta antes |
+| POST   | `/api/chars/<charId>/kick`              | desconecta o personagem online via API interna do GameServer |
 | DELETE | `/api/accounts/<login>`                 | remove conta (exceto a propria; sem personagens) |
 
 ## Seguranca
@@ -80,9 +83,9 @@ O container monta `/var/run/docker.sock`, equivalente a root no host. Portanto:
 - Remover conta exige que ela nao tenha personagens (evita orfaos) e nao permite
   excluir o usuario logado.
 - Editar conta de player online pode ser sobrescrito pelo cache do servidor.
-- Renomear personagem exige ele **offline** (o servidor regrava o nome a partir da
-  memoria a cada save). O login renomeado atualiza `accounts.login` e
-  `characters.account_name` na mesma operacao.
+- Alterar nome ou nivel de personagem online desconecta o jogador automaticamente via API interna do GameServer (`servidorl2/game/data/scripts/custom/ManagerApi/ManagerApi.java`, porta `8091` nao exposta no host). Se o `servidorl2` estiver parado, a operacao falha sem alterar o banco.
+- Alterar nivel atualiza `characters.level` e `characters.exp` conforme `experience.xml`; nao altera `character_subclasses`, `sp` ou skills aprendidas (stats base sao recalculados ao entrar no jogo).
+- O login renomeado atualiza `accounts.login` e `characters.account_name` na mesma operacao.
 - Nao gerencia bans, itens ou eventos; isso fica nos comandos GM in-game.
 - Acoes ficam registradas no stdout do container (`docker compose logs manager-web`) e no
   historico em memoria retornado por `/api/logs`; a acao aparece por 10s no painel e os logs

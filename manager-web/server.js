@@ -11,6 +11,8 @@ const PORT = Number(process.env.MANAGER_WEB_PORT) || 8090;
 const USER = process.env.MANAGER_WEB_USER || 'admin';
 const PASSWORD = process.env.MANAGER_WEB_PASSWORD || '';
 const DB = process.env.MYSQL_DATABASE || 'l2servidor';
+const GAME_API_URL = (process.env.MANAGER_API_URL || 'http://servidorl2:8091').replace(/\/+$/, '');
+const GAME_API_TOKEN = process.env.MANAGER_API_TOKEN || '';
 const PUBLIC = path.join(__dirname, 'public');
 
 if (!/^[A-Za-z0-9_]+$/.test(DB)) {
@@ -351,32 +353,130 @@ async function listChars(login) {
   });
 }
 
-async function renameChar(charId, body) {
+// Valores de `tolevel` extraidos de servidorl2/game/data/stats/experience.xml (maxLevel=80).
+const LEVEL_EXP = [
+  0,
+  0, 68, 363, 1168, 2884, 6038, 11287, 19423, 31378, 48229,
+  71201, 101676, 141192, 191452, 254327, 331864, 426284, 539995, 675590, 835854,
+  1023775, 1242536, 1495531, 1786365, 2118860, 2497059, 2925229, 3407873, 3949727, 4555766,
+  5231213, 5981539, 6812472, 7729999, 8740372, 9850111, 11066012, 12395149, 13844879, 15422851,
+  17137002, 18995573, 21007103, 23180442, 25524751, 28049509, 30764519, 33679907, 36806133, 40153995,
+  45524865, 51262204, 57383682, 63907585, 70852742, 80700339, 91162131, 102265326, 114038008, 126509030,
+  146307211, 167243291, 189363788, 212716741, 237351413, 271973532, 308441375, 346825235, 387197529, 429632402,
+  474205751, 532692055, 606319094, 696376867, 804219972, 931275828, 1151275834, 1511275834, 2099275834, 4200000000,
+];
+
+async function updateChar(charId, body) {
   const id = Number(charId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('charId invalido');
-  const name = String(body.name || '');
-  if (!CHAR_NAME_RE.test(name)) throw new Error('nome: 1 a 16 caracteres, apenas letras e numeros');
-  const current = (await sql(`SELECT char_name, online FROM characters WHERE charId=${id}`)).trim();
+
+  const hasName = body.name !== undefined;
+  const hasLevel = body.level !== undefined;
+  if (!hasName && !hasLevel) throw new Error('nada para alterar');
+
+  let name;
+  if (hasName) {
+    name = String(body.name || '');
+    if (!CHAR_NAME_RE.test(name)) throw new Error('nome: 1 a 16 caracteres, apenas letras e numeros');
+  }
+
+  let level;
+  if (hasLevel) {
+    level = Number(body.level);
+    if (!Number.isInteger(level) || level < 1 || level >= LEVEL_EXP.length) {
+      throw new Error(`nivel: inteiro de 1 a ${LEVEL_EXP.length - 1}`);
+    }
+  }
+
+  const current = (await sql(`SELECT char_name, level, online FROM characters WHERE charId=${id}`)).trim();
   if (!current) {
     const e = new Error('personagem nao encontrado');
     e.status = 404;
     throw e;
   }
-  if (current.split('\t')[1] === '1') {
-    const e = new Error('personagem online; desconecte antes de renomear');
-    e.status = 409;
+
+  const [currentName, currentLevel, online] = current.split('\t');
+
+  const sets = [];
+  if (hasName) {
+    const dup = Number(
+      (await sql(`SELECT COUNT(*) FROM characters WHERE char_name='${sqlQuote(name)}' AND charId<>${id}`)).trim()
+    );
+    if (dup > 0) {
+      const e = new Error('nome ja existe');
+      e.status = 409;
+      throw e;
+    }
+    sets.push(`char_name='${sqlQuote(name)}'`);
+  }
+
+  if (hasLevel) {
+    sets.push(`level=${level}`, `exp=${LEVEL_EXP[level]}`);
+  }
+
+  let kicked = false;
+  if (online === '1') {
+    await kickChar(id);
+    kicked = true;
+    // Aguarda o GameServer concluir o salvamento e marcar online=0 antes do UPDATE.
+    let offline = false;
+    for (let i = 0; i < 20; i++) {
+      const status = (await sql(`SELECT online FROM characters WHERE charId=${id}`)).trim();
+      if (status === '0') {
+        offline = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (!offline) {
+      const e = new Error('personagem desconectado, mas ainda salvando; tente novamente');
+      e.status = 409;
+      throw e;
+    }
+  }
+
+  await sql(`UPDATE characters SET ${sets.join(', ')} WHERE charId=${id}`);
+  return {
+    charId: id,
+    name: hasName ? name : currentName,
+    level: hasLevel ? level : Number(currentLevel),
+    kicked,
+  };
+}
+
+async function kickChar(charId) {
+  const id = Number(charId);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('charId invalido');
+  if (!GAME_API_TOKEN) {
+    const e = new Error('MANAGER_API_TOKEN nao configurado');
+    e.status = 503;
     throw e;
   }
-  const dup = Number(
-    (await sql(`SELECT COUNT(*) FROM characters WHERE char_name='${sqlQuote(name)}' AND charId<>${id}`)).trim()
-  );
-  if (dup > 0) {
-    const e = new Error('nome ja existe');
-    e.status = 409;
+
+  let res;
+  try {
+    res = await fetch(`${GAME_API_URL}/api/chars/kick`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Token': GAME_API_TOKEN,
+      },
+      body: JSON.stringify({ charId: id }),
+      signal: AbortSignal.timeout(6000),
+    });
+  } catch {
+    const e = new Error('GameServer indisponivel para desconectar personagem');
+    e.status = 502;
     throw e;
   }
-  await sql(`UPDATE characters SET char_name='${sqlQuote(name)}' WHERE charId=${id}`);
-  return { charId: id, name };
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error(data.error || `falha no GameServer (${res.status})`);
+    e.status = res.status;
+    throw e;
+  }
+  return { charId: id, name: data.name || '' };
 }
 
 async function deleteAccount(login, currentUser) {
@@ -497,10 +597,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && /^\/api\/chars\/[^/]+\/kick$/.test(pathname)) {
+      const charId = decodeURIComponent(pathname.split('/')[3] || '');
+      const char = await kickChar(charId);
+      console.log(new Date().toISOString(), 'char kick', char.charId, char.name, session.user);
+      json(res, 200, { char });
+      return;
+    }
+
     if (req.method === 'PATCH' && pathname.startsWith('/api/chars/')) {
       const charId = decodeURIComponent(pathname.split('/')[3] || '');
-      const char = await renameChar(charId, await readBody(req));
-      console.log(new Date().toISOString(), 'char rename', char.charId, char.name, session.user);
+      const char = await updateChar(charId, await readBody(req));
+      console.log(new Date().toISOString(), 'char update', char.charId, char.name, `lvl=${char.level}`, session.user);
       json(res, 200, { char });
       return;
     }
