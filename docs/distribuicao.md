@@ -1,34 +1,28 @@
 # Distribuicao
 
-O conteudo de `servidorl2/` e versionado como `servidor-interludel2.zip`, porque a pasta
-tem milhares de arquivos e ficaria pesada no historico do git.
+O conteudo de `servidorl2/` esta versionado direto no git.
 
-## Requisito
+## O que entra
 
-```bash
-# Arch
-sudo pacman -S --needed zip
+- `servidorl2/game/data/` — scripts, stats, html, spawns, configs de jogo
+- `servidorl2/game/config/` — configuracao do GameServer
+- `servidorl2/libs/`, `servidorl2/login/`, `servidorl2/images/`
+- `servidorl2/db_installer/` — dump que cria o banco + `.my.cnf`
+- `readme.txt`, `start_servers.sh`
 
-# Ubuntu/Debian
-sudo apt install zip
-```
+## O que fica fora (`.gitignore`)
 
-## Gerar
+| Caminho | Motivo |
+|---|---|
+| `servidorl2/game/log/` | runtime (logs do GameServer) |
+| `mysql/` | dados do MySQL (volume local) |
 
-```bash
-./create_zip.sh
-```
+## Fluxo de versao
 
-O script:
+Editar `servidorl2/` → `git add` → commitar.
 
-1. remove o zip anterior;
-2. compacta o conteudo de `servidorl2/` na raiz do zip (sem pasta intermediaria);
-3. exclui `game/log/*` e `login/log/*`.
+Clonando em outra maquina, `docker compose up --build` ja funciona
+(o `Dockerfile` le de `servidorl2/` direto).
 
-Fluxo de versao: editar `servidorl2/` → `./create_zip.sh` → commitar o zip.
-
-Uso em outra maquina:
-
-```bash
-unzip servidor-interludel2.zip -d servidorl2
-```
+> Obsoleto: `create_zip.sh` e `servidor-interludel2.zip` sao o mecanismo
+> antigo de versao (zip). Mantidos por enquanto.

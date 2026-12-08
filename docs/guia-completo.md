@@ -15,17 +15,15 @@ Três containers Docker na rede `ntw`:
 ## 0.Pré-requisitos (Linux)
 
 ```bash
-sudo apt-get install unzip docker-compose git  # Debian/Ubuntu
-# ou: sudo yum install unzip docker-compose git  # RedHat/CentOS
+sudo apt-get install docker-compose git  # Debian/Ubuntu
+# ou: sudo yum install docker-compose git  # RedHat/CentOS
 ```
 
-## 1.Clonar e Extrair
+## 1.Clonar
 
 ```bash
 git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git
 cd l2jrevMobiusInterludeC6
-
-unzip servidor-interludel2.zip -d servidorl2
 ```
 
 Verifique: `ls servidorl2/start_servers.sh`
