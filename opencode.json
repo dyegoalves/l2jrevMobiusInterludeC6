@@ -17,14 +17,6 @@
           "execution": 300000
         }
       }
-    },
-    "trail": {
-      "type": "local",
-      "command": [
-        "trail",
-        "mcp"
-      ],
-      "enabled": true
     }
   }
 }

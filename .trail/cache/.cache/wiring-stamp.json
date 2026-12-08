@@ -1,11 +1,7 @@
 {
   "version": "0.30.5",
   "hosts": [
-    "agents",
-    "antigravity",
-    "gemini",
-    "hermes",
-    "pi"
+    "claude"
   ],
   "opts": {
     "global": true,
@@ -13,5 +9,5 @@
     "hooks": true,
     "statusline": true
   },
-  "at": "2026-12-08T06:52:26.240Z"
+  "at": "2026-12-08T07:10:10.449Z"
 }
