@@ -44,7 +44,7 @@ A porta do GameServer (`7777`) nao entra no `l2.ini`: ela vem do LoginServer. Os
 
 No servidor, o `servidorl2/game/config/ipconfig.xml` precisa ter o IP publico no atributo `address` da tag `<gameserver>`, e o firewall/roteador precisa liberar `2106` e `7777`. Veja [dominios.md](dominios.md) e a secao Cliente do [guia-completo.md](guia-completo.md).
 
-Apos editar `ipconfig.xml`, reinicie com `docker compose restart servidorl2` e teste o login com uma conta criada no [L2 Manager](manager-web.md).
+Apos editar `ipconfig.xml`, reinicie com `docker compose restart l2docker-server` e teste o login com uma conta criada no [L2 Manager](manager-web.md).
 
 ## Seguranca
 

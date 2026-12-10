@@ -6,8 +6,8 @@ Três containers Docker na rede `ntw`:
 
 | Container     | Service                  | Portas Host            |
 | ------------- | ------------------------ | ---------------------- |
-| `db`          | MySQL 5.7                | `3306`                 |
-| `servidorl2`  | LoginServer + GameServer | `2106`, `7777`, `9014` |
+| `l2docker-db`          | MySQL 5.7                | `3306`                 |
+| `l2docker-server`  | LoginServer + GameServer | `2106`, `7777`, `9014` |
 | `manager-web` | Painel Web               | `8090`                 |
 
 **MySQL:** `3306` dentro e fora do container. `DB_PORT` no `.env` muda apenas a porta externa.
@@ -22,8 +22,8 @@ sudo apt-get install docker-compose git  # Debian/Ubuntu
 ## 1.Clonar
 
 ```bash
-git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git
-cd l2jrevMobiusInterludeC6
+git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git l2docker
+cd l2docker
 ```
 
 Verifique: `ls servidorl2/start_servers.sh`
@@ -41,8 +41,8 @@ openssl rand -hex 16
 
 ```bash
 docker compose up -d
-# Aguarde db ficar saudável: docker compose ps
-docker compose up -d servidorl2 manager-web
+# Aguarde l2docker-db ficar saudável: docker compose ps
+docker compose up -d l2docker-server manager-web
 ```
 
 ## 4.Verificar
@@ -55,40 +55,40 @@ timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/2106' && echo '2106 OK'
 timeout 3 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/7777' && echo '7777 OK'
 
 # MySQL
-docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES;"
+docker compose exec -T l2docker-db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW DATABASES;"
 ```
 
 ### Logs: confirmar que LoginServer e GameServer subiram
 
-Os dois processos rodam no mesmo container `servidorl2`, então um unico `docker compose logs` mostra os dois. Marcadores de sucesso:
+Os dois processos rodam no mesmo container `l2docker-server`, então um unico `docker compose logs` mostra os dois. Marcadores de sucesso:
 
 ```text
-Listening for GameServers on servidorl2:9014
-LoginServer: is now listening on: servidorl2:2106
+Listening for GameServers on l2docker-server:9014
+LoginServer: is now listening on: l2docker-server:2106
 GameServer: Server loaded in 13 seconds.
-LoginServerThread: Connecting to login on servidorl2:9014
+LoginServerThread: Connecting to login on l2docker-server:9014
 LoginServerThread: Registered on login as Server 2: Sieghardt
 ```
 
 LoginServer (escuta do cliente na 2106 e registro de GameServers na 9014):
 
 ```bash
-docker compose logs servidorl2 | grep -E 'Listening for GameServers|LoginServer: is now listening'
+docker compose logs l2docker-server | grep -E 'Listening for GameServers|LoginServer: is now listening'
 ```
 
 GameServer (inicio, carregamento e registro no LoginServer):
 
 ```bash
-docker compose logs servidorl2 | grep -E 'GameServer: (Started|Server loaded)|LoginServerThread: (Connecting|Registered)'
+docker compose logs l2docker-server | grep -E 'GameServer: (Started|Server loaded)|LoginServerThread: (Connecting|Registered)'
 ```
 
 Ao vivo, os dois juntos (com erros):
 
 ```bash
-docker compose logs -f servidorl2 | grep --line-buffered -E 'is now listening|Listening for GameServers|Server loaded|Registered on login|ERROR|Exception'
+docker compose logs -f l2docker-server | grep --line-buffered -E 'is now listening|Listening for GameServers|Server loaded|Registered on login|ERROR|Exception'
 ```
 
-Se aparecer `Server loaded` mas nao `Registered on login`, o GameServer subiu porem nao registrou no LoginServer: verifique `servidorl2:9014` e os erros no log.
+Se aparecer `Server loaded` mas nao `Registered on login`, o GameServer subiu porem nao registrou no LoginServer: verifique `l2docker-server:9014` e os erros no log.
 
 ## 5.L2 Manager (painel web)
 
@@ -100,7 +100,7 @@ Menu lateral com duas areas:
 
 | Area     | O que faz                                                                                                                                      |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Servidor | cards de estado/health/portas de `servidorl2` e `db`; botoes iniciar, parar e reiniciar; Logs por servico com atualizacao manual ou automatica |
+| Servidor | cards de estado/health/portas de `l2docker-server` e `l2docker-db`; botoes iniciar, parar e reiniciar; Logs por servico com atualizacao manual ou automatica |
 | Contas   | listar e buscar contas, criar, trocar senha, alterar access level (-1 a 100) e remover                                                         |
 
 Pontos importantes:

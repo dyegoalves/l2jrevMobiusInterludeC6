@@ -1,7 +1,9 @@
+name: l2docker
+
 services:
-  db:
+  l2docker-db:
     image: mysql:5.7
-    container_name: db
+    container_name: l2docker-db
     command: ["--log-timestamps=SYSTEM"]
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
@@ -29,9 +31,9 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  servidorl2:
+  l2docker-server:
     build: .
-    container_name: servidorl2
+    container_name: l2docker-server
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
       MANAGER_API_TOKEN: ${MANAGER_API_TOKEN:-l2manager-internal-token}
@@ -46,7 +48,7 @@ services:
       - "2106:2106"
       - "7777:7777"
     depends_on:
-      db:
+      l2docker-db:
         condition: service_healthy
     restart: unless-stopped
     logging:
@@ -62,7 +64,7 @@ services:
       MANAGER_WEB_USER: ${MANAGER_WEB_USER:-admin}
       MANAGER_WEB_PASSWORD: ${MANAGER_WEB_PASSWORD:-}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
-      MANAGER_API_URL: ${MANAGER_API_URL:-http://servidorl2:8091}
+      MANAGER_API_URL: ${MANAGER_API_URL:-http://l2docker-server:8091}
       MANAGER_API_TOKEN: ${MANAGER_API_TOKEN:-l2manager-internal-token}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

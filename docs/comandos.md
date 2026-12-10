@@ -54,7 +54,7 @@ Macros (Alt+M) enviam o texto como **chat**, nao como user command. Por isso o
 
 Assim um macro com a linha `cmdmenu` abre a janela normalmente.
 
-Requer reinicio do servidor (`docker compose restart servidorl2`): os scripts sao
+Requer reinicio do servidor (`docker compose restart l2docker-server`): os scripts sao
 compilados na inicializacao. Conferir no log: `UserCommandHandler: Loaded 16 handlers.`
 
 ## Client: adicionar `gocity`

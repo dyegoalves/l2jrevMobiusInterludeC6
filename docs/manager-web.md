@@ -34,7 +34,7 @@ Notificacoes (sucesso/erro) sao exibidas tanto no toast global quanto diretament
 | Servidor  | estado/health/portas, iniciar-parar-reiniciar, botao Logs por servico; acao do painel aparece em destaque por 10s e o log volta ao normal |
 | Contas    | listar/buscar, criar, editar em modal unico (login, access level, nova senha, personagens com desconectar, alterar nivel e renomear) e remover em um clique |
 
-Containers gerenciados: `servidorl2` e `db`. Senha de conta e gravada como
+Containers gerenciados: `l2docker-server` e `l2docker-db`. Senha de conta e gravada como
 `Base64(SHA1(senha))`, formato do LoginServer Interlude.
 
 ## Variaveis
@@ -45,9 +45,9 @@ Containers gerenciados: `servidorl2` e `db`. Senha de conta e gravada como
 | `MANAGER_WEB_PASSWORD` | (obrigatoria)         | senha do painel                   |
 | `MANAGER_WEB_PORT`     | `8090`                | porta publicada no host           |
 | `MYSQL_DATABASE`       | `l2servidor`          | banco usado para contas           |
-| `MANAGER_API_URL`      | `http://servidorl2:8091` | API interna do GameServer (`ManagerApi.java`) |
+| `MANAGER_API_URL`      | `http://l2docker-server:8091` | API interna do GameServer (`ManagerApi.java`) |
 | `MANAGER_API_PORT`     | `8091`                | porta que o GameServer escuta (interna, nao exposta) |
-| `MANAGER_API_TOKEN`    | `l2manager-internal-token` | token compartilhado com `servidorl2` (troque em `.env`) |
+| `MANAGER_API_TOKEN`    | `l2manager-internal-token` | token compartilhado com `l2docker-server` (troque em `.env`) |
 | `TZ`                   | `America/Sao_Paulo`   | fuso do container                 |
 
 ## API
@@ -84,13 +84,13 @@ O container monta `/var/run/docker.sock`, equivalente a root no host. Portanto:
 - Remover conta exige que ela nao tenha personagens (evita orfaos) e nao permite
   excluir o usuario logado.
 - Editar conta de player online pode ser sobrescrito pelo cache do servidor.
-- Alterar nome ou nivel de personagem online desconecta o jogador automaticamente via API interna do GameServer (`servidorl2/game/data/scripts/custom/ManagerApi/ManagerApi.java`, porta `8091` nao exposta no host). Se o `servidorl2` estiver parado, a operacao falha sem alterar o banco.
+- Alterar nome ou nivel de personagem online desconecta o jogador automaticamente via API interna do GameServer (`servidorl2/game/data/scripts/custom/ManagerApi/ManagerApi.java`, porta `8091` nao exposta no host). Se o `l2docker-server` estiver parado, a operacao falha sem alterar o banco.
 - Alterar nivel atualiza `characters.level` e `characters.exp` conforme `experience.xml`; nao altera `character_subclasses`, `sp` ou skills aprendidas (stats base sao recalculados ao entrar no jogo).
 - O login renomeado atualiza `accounts.login` e `characters.account_name` na mesma operacao.
 - Nao gerencia bans, itens ou eventos; isso fica nos comandos GM in-game.
 - Acoes ficam registradas no stdout do container (`docker compose logs manager-web`) e no
   historico em memoria retornado por `/api/logs`; a acao aparece por 10s no painel e os logs
-  voltam ao conteudo normal do `servidorl2`/`db`.
+  voltam ao conteudo normal do `l2docker-server`/`l2docker-db`.
 
 ## Windows
 

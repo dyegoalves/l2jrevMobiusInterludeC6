@@ -42,13 +42,13 @@ Liberar apenas o que o cliente precisa:
 
 ## Configuracao do servidor
 
-O compose mantem os servicos na rede `ntw`. Nomes internos (`db`,
-`servidorl2`) nao mudam com o dominio.
+O compose mantem os servicos na rede `ntw`. Nomes internos (`l2docker-db`,
+`l2docker-server`) nao mudam com o dominio.
 
 - `servidorl2/game/config/ipconfig.xml`: `address` do `<gameserver>` deve ser o
   IP publico (Mobius usa IP, nao hostname). Redes internas em `<internal>`.
 - `servidorl2/game/config/Server.ini` e `servidorl2/login/config/LoginServer.ini`:
-  `LoginHost`/`GameserverHostname` continuam `servidorl2` (nome Docker).
+  `LoginHost`/`GameserverHostname` continuam `l2docker-server` (nome Docker).
 - Cliente Interlude: `l2.ini`/`system` aponta para `login.<dominio>` (ou IP) na
   porta 2106. Clientes antigos podem exigir IP literal em vez de dominio.
 
@@ -59,4 +59,4 @@ O compose mantem os servicos na rede `ntw`. Nomes internos (`db`,
 3. Liberar 2106 e 7777 no firewall/roteador (port forwarding se host local).
 4. Subir com `docker compose up -d`.
 5. Testar conexao do cliente em `login.<dominio>:2106`.
-6. Conferir logs: `docker compose logs -f servidorl2`.
+6. Conferir logs: `docker compose logs -f l2docker-server`.

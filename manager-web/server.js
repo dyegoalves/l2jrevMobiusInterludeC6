@@ -11,7 +11,7 @@ const PORT = Number(process.env.MANAGER_WEB_PORT) || 8090;
 const USER = process.env.MANAGER_WEB_USER || 'admin';
 const PASSWORD = process.env.MANAGER_WEB_PASSWORD || '';
 const DB = process.env.MYSQL_DATABASE || 'l2servidor';
-const GAME_API_URL = (process.env.MANAGER_API_URL || 'http://servidorl2:8091').replace(/\/+$/, '');
+const GAME_API_URL = (process.env.MANAGER_API_URL || 'http://l2docker-server:8091').replace(/\/+$/, '');
 const GAME_API_TOKEN = process.env.MANAGER_API_TOKEN || '';
 const PUBLIC = path.join(__dirname, 'public');
 
@@ -44,8 +44,8 @@ function rememberAction(name, action, user, ok, error) {
 }
 
 const CONTAINERS = {
-  servidorl2: { label: 'Servidor L2', ports: [2106, 7777] },
-  db: { label: 'MySQL', ports: [3306] },
+  'l2docker-server': { label: 'Servidor L2', ports: [2106, 7777] },
+  'l2docker-db': { label: 'MySQL', ports: [3306] },
 };
 const ACTIONS = new Set(['start', 'stop', 'restart']);
 const LOGIN_RE = /^[A-Za-z0-9]{4,16}$/;
@@ -225,7 +225,7 @@ function serveStatic(res, pathname) {
 
 async function sql(query) {
   const r = await docker(
-    'exec', 'db', 'mysql', '--batch', '--raw', '-N', '-e', query, DB
+    'exec', 'l2docker-db', 'mysql', '--batch', '--raw', '-N', '-e', query, DB
   );
   if (r.code !== 0) {
     const err = r.stderr.trim() || 'mysql falhou';

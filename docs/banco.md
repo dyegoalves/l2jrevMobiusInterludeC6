@@ -1,6 +1,6 @@
 # Banco de dados
 
-MySQL 5.7 no container `db`, dados persistidos em `./mysql/`.
+MySQL 5.7 no container `l2docker-db`, dados persistidos em `./mysql/`.
 
 ## Inicializacao
 
@@ -18,7 +18,7 @@ docker compose up -d
 ## Acesso
 
 ```bash
-docker compose exec db bash
+docker compose exec l2docker-db bash
 chmod 600 /root/.my.cnf
 
 cd /docker-entrypoint-initdb.d
@@ -33,14 +33,14 @@ usuario `lineage` (ou `root`) e a senha do `.env`.
 
 ```bash
 set -a; . ./.env; set +a
-docker compose exec -T db mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" l2servidor > backup.sql
+docker compose exec -T l2docker-db mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" l2servidor > backup.sql
 ```
 
 Restore (banco vazio ou sobrescrevendo):
 
 ```bash
 set -a; . ./.env; set +a
-docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" l2servidor < backup.sql
+docker compose exec -T l2docker-db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" l2servidor < backup.sql
 ```
 
 ## Observacoes

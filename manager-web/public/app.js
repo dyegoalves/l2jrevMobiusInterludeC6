@@ -167,9 +167,9 @@ function statusBadge(service) {
 }
 
 const SERVICE_ICONS = {
-  servidorl2:
+  'l2docker-server':
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>',
-  db:
+  'l2docker-db':
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
 };
 
@@ -266,7 +266,7 @@ function renderServices(services) {
     els.logService.append(option);
   }
 
-  if (!els.logService.value) els.logService.value = 'servidorl2';
+  if (!els.logService.value) els.logService.value = 'l2docker-server';
   const savedLog = localStorage.getItem(LOG_KEY);
   if (savedLog && [...els.logService.options].some((option) => option.value === savedLog)) {
     els.logService.value = savedLog;

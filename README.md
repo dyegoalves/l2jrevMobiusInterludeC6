@@ -1,19 +1,19 @@
-# L2J Mobius Interlude C6
+# l2docker
 
 Servidor Lineage 2 Interlude (L2J Mobius) em Docker: LoginServer, GameServer e MySQL.
 
 ## Inicio rapido
 
 ```bash
-git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git
-cd l2jrevMobiusInterludeC6
+git clone https://github.com/dyegoalves/l2jrevMobiusInterludeC6.git l2docker
+cd l2docker
 
 cp .env.example .env
 # edite .env: troque MANAGER_WEB_PASSWORD (openssl rand -hex 16)
 docker compose up --build -d
 
-docker compose ps              # db healthy, servidorl2 e manager-web Up
-docker compose logs -f servidorl2
+docker compose ps              # l2docker-db healthy, l2docker-server e manager-web Up
+docker compose logs -f l2docker-server
 ```
 
 Guia completo, verificacao e troubleshooting (focado em Linux):
@@ -23,7 +23,7 @@ Guia completo, verificacao e troubleshooting (focado em Linux):
 ## Estrutura
 
 ```
-docker-compose.yml            # orquestra db + servidorl2 + manager-web
+docker-compose.yml            # orquestra l2docker-db + l2docker-server + manager-web
 Dockerfile                    # imagem do servidor (JDK 21 + entrypoint)
 .env.example                  # variaveis de ambiente (copie para .env)
 servidorl2/                   # conteudo do servidor (versionado no git)
