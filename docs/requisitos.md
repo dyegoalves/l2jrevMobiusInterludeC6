@@ -80,7 +80,7 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 
 :heavy_check_mark: **RNF-01** Operar com Docker Engine e Docker Compose v2 no host; guia focado em Linux, com suporte a Windows via Docker Desktop/WSL2.
 
-:heavy_check_mark: **RNF-02** Usar imagens fixas: `eclipse-temurin:21-jdk` (servidor), `node:24-alpine` com `docker-cli` (painel) e `mysql:5.7` (banco).
+:heavy_check_mark: **RNF-02** Usar imagens fixas: `eclipse-temurin:21-jdk` (servidor), `node:24-alpine` com `docker-cli` (painel) e `mysql:8.4` LTS (banco).
 
 :heavy_check_mark: **RNF-03** Manter o painel sem dependências npm: apenas Node.js 24 e a biblioteca padrão.
 
@@ -137,7 +137,7 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 | `docs/` | Guia, banco, painel, domínios, access levels, comandos, clients e distribuição |
 
 ```text
-l2docker-db       mysql:5.7                 host:${DB_PORT} -> 3306
+l2docker-db       mysql:8.4                 host:${DB_PORT} -> 3306
 l2docker-server   eclipse-temurin:21-jdk    host:9014,2106,7777 ; interno:8091
 manager-web       node:24-alpine            host:${MANAGER_WEB_PORT} -> 8090
 rede              ntw (bridge)
@@ -180,7 +180,7 @@ docker compose logs -f l2docker-server
 
 - [ ] O Compose publica `9014` no host embora a porta seja de registro interno entre GameServer e LoginServer; avaliar remover a publicação.
 
-- [ ] O MySQL `5.7` está fora de suporte; avaliar migração para versão suportada mantendo o dump e o driver do servidor.
+- [x] Migrado de MySQL `5.7` (EOL) para `mysql:8.4` LTS em 10/12/2026: banco recriado pelo `database.sql`, collation preservada (`utf8mb3_unicode_ci`) e driver `mariadb-java-client-2.7.5` validado com `allowPublicKeyRetrieval=true`.
 
 - [ ] O painel não traz HTTPS/reverse proxy embutido; a segurança depende de VPN, túnel SSH ou proxy externo.
 

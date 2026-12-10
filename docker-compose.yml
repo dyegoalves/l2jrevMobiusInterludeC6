@@ -2,9 +2,9 @@ name: l2docker
 
 services:
   l2docker-db:
-    image: mysql:5.7
+    image: mysql:8.4
     container_name: l2docker-db
-    command: ["--log-timestamps=SYSTEM"]
+    command: ["--log-timestamps=SYSTEM", "--character-set-server=utf8mb3", "--collation-server=utf8mb3_unicode_ci"]
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-142536}

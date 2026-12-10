@@ -1,6 +1,8 @@
 # Banco de dados
 
-MySQL 5.7 no container `l2docker-db`, dados persistidos em `./mysql/`.
+MySQL 8.4 (LTS) no container `l2docker-db`, dados persistidos em `./mysql/`.
+O usuario do `.env` e criado com `caching_sha2_password` (padrao do 8.4); como as URLs do
+servidor usam `useSSL=false`, elas precisam de `allowPublicKeyRetrieval=true`.
 
 ## Inicializacao
 

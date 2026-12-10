@@ -6,7 +6,7 @@ Três containers Docker na rede `ntw`:
 
 | Container     | Service                  | Portas Host            |
 | ------------- | ------------------------ | ---------------------- |
-| `l2docker-db`          | MySQL 5.7                | `3306`                 |
+| `l2docker-db`          | MySQL 8.4                | `3306`                 |
 | `l2docker-server`  | LoginServer + GameServer | `2106`, `7777`, `9014` |
 | `manager-web` | Painel Web               | `8090`                 |
 
