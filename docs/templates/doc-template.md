@@ -11,7 +11,7 @@ Template padrão dos documentos deste projeto. Copie a estrutura, troque os valo
 5. **Nada de quebra manual de linha na prosa**: escreva o parágrafo em uma linha só e deixe o editor quebrar.
 6. **Tabelas para dados, listas para passos.** Toda tabela começa com cabeçalho e usa `|` alinhado.
 7. **Números, códigos e caminhos exatos** (`AVRECUP`, `modulos/cursos.php:1068`) — nunca "o arquivo de recursos".
-8. **Não use emoji fora dos marcadores do template** (`:small_blue_diamond:`, `:heavy_check_mark:`, `:memo:`, `:warning:`).
+8. **Não use emoji fora dos marcadores do template** (`:small_blue_diamond:`, `:heavy_check_mark:`, `:warning:`). Tarefas usam checkbox GFM: `- [ ]` para aberta e `- [x]` para concluída.
 9. **Status sempre explícito**: `concluído`, `em desenvolvimento`, `em elaboração` ou `obsoleto`.
 
 ---
@@ -97,9 +97,9 @@ Descrição do cenário e do resultado esperado. Use tabela quando houver mais d
 
 ## Tarefas em aberto
 
-:memo: Tarefa 1
+- [ ] Tarefa 1
 
-:memo: Tarefa 2
+- [ ] Tarefa 2
 
 ## Referências
 
