@@ -1,5 +1,5 @@
 {
-  "version": "0.30.5",
+  "version": "0.31.0",
   "hosts": [
     "claude"
   ],
@@ -9,5 +9,5 @@
     "hooks": true,
     "statusline": true
   },
-  "at": "2026-12-08T07:10:10.449Z"
+  "at": "2026-12-21T00:37:11.799Z"
 }
