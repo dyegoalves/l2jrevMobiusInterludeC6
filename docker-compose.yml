@@ -2,21 +2,21 @@ name: l2docker
 
 services:
   l2docker-db:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     container_name: l2docker-db
     command: ["--log-timestamps=SYSTEM", "--character-set-server=utf8mb3", "--collation-server=utf8mb3_unicode_ci"]
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-142536}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD no .env}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
       MYSQL_USER: ${MYSQL_USER:-lineage}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-142536}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?defina MYSQL_PASSWORD no .env}
     volumes:
       - ./servidorl2/db_installer/.my.cnf:/root/.my.cnf:ro
       - ./servidorl2/db_installer/sql/database.sql:/docker-entrypoint-initdb.d/database.sql:ro
       - ./mysql:/var/lib/mysql
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 10s
@@ -44,13 +44,36 @@ services:
     networks:
       - ntw
     ports:
-      - "9014:9014"
-      - "2106:2106"
-      - "7777:7777"
+      - "192.168.18.144:9014:9014"
+      - "192.168.18.144:2106:2106"
+      - "192.168.18.144:7777:7777"
     depends_on:
       l2docker-db:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  docker-actions:
+    build: ./docker-actions
+    container_name: docker-actions
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      DOCKER_ACTIONS_TOKEN: ${DOCKER_ACTIONS_TOKEN:?defina DOCKER_ACTIONS_TOKEN no .env}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - ntw
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging:
       options:
         max-size: "10m"
@@ -64,12 +87,17 @@ services:
       MANAGER_WEB_USER: ${MANAGER_WEB_USER:-admin}
       MANAGER_WEB_PASSWORD: ${MANAGER_WEB_PASSWORD:-}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-l2servidor}
+      MYSQL_HOST: l2docker-db
+      MYSQL_USER: ${MYSQL_USER:-lineage}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?defina MYSQL_PASSWORD no .env}
       MANAGER_API_URL: ${MANAGER_API_URL:-http://l2docker-server:8091}
       MANAGER_API_TOKEN: ${MANAGER_API_TOKEN:-l2manager-internal-token}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      DOCKER_ACTIONS_URL: http://docker-actions:8092
+      DOCKER_ACTIONS_TOKEN: ${DOCKER_ACTIONS_TOKEN:?defina DOCKER_ACTIONS_TOKEN no .env}
+    depends_on:
+      - docker-actions
     ports:
-      - "${MANAGER_WEB_PORT:-8090}:8090"
+      - "127.0.0.1:${MANAGER_WEB_PORT:-8090}:8090"
     networks:
       - ntw
     restart: unless-stopped

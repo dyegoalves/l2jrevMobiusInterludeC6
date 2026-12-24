@@ -5,7 +5,7 @@ const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const mysql = require('mysql2/promise');
 
 const PORT = Number(process.env.MANAGER_WEB_PORT) || 8090;
 const USER = process.env.MANAGER_WEB_USER || 'admin';
@@ -14,6 +14,11 @@ const DB = process.env.MYSQL_DATABASE || 'l2servidor';
 const GAME_API_URL = (process.env.MANAGER_API_URL || 'http://l2docker-server:8091').replace(/\/+$/, '');
 const GAME_API_TOKEN = process.env.MANAGER_API_TOKEN || '';
 const PUBLIC = path.join(__dirname, 'public');
+const DB_HOST = process.env.MYSQL_HOST || 'l2docker-db';
+const DB_USER = process.env.MYSQL_USER || 'lineage';
+const DB_PASSWORD = process.env.MYSQL_PASSWORD || '';
+const ACTIONS_URL = (process.env.DOCKER_ACTIONS_URL || 'http://docker-actions:8092').replace(/\/+$/, '');
+const ACTIONS_TOKEN = process.env.DOCKER_ACTIONS_TOKEN || '';
 
 if (!/^[A-Za-z0-9_]+$/.test(DB)) {
   console.error('MYSQL_DATABASE invalido');
@@ -23,6 +28,22 @@ if (!PASSWORD) {
   console.error('MANAGER_WEB_PASSWORD nao definido');
   process.exit(1);
 }
+if (!DB_PASSWORD || !ACTIONS_TOKEN) {
+  console.error('MYSQL_PASSWORD e DOCKER_ACTIONS_TOKEN precisam estar definidos');
+  process.exit(1);
+}
+
+const dbPool = mysql.createPool({
+  host: DB_HOST,
+  user: DB_USER,
+  password: DB_PASSWORD,
+  database: DB,
+  waitForConnections: true,
+  connectionLimit: 5,
+  queueLimit: 0,
+  dateStrings: true,
+  multipleStatements: true,
+});
 
 const SESSIONS = new Map();
 const SESSION_TTL = 12 * 60 * 60 * 1000;
@@ -51,21 +72,29 @@ const ACTIONS = new Set(['start', 'stop', 'restart']);
 const LOGIN_RE = /^[A-Za-z0-9]{4,16}$/;
 const CHAR_NAME_RE = /^[A-Za-z0-9]{1,16}$/;
 
-function run(cmd, args, timeout = 30000) {
-  return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err && !stdout && !stderr) return reject(err);
-      resolve({ code: err ? 1 : 0, stdout: stdout || '', stderr: stderr || '' });
-    });
+async function actionsFetch(method, path) {
+  const res = await fetch(ACTIONS_URL + path, {
+    method,
+    headers: { 'x-actions-token': ACTIONS_TOKEN },
+    signal: AbortSignal.timeout(30000),
   });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = null;
+  }
+  return { httpStatus: res.status, data, text };
 }
 
-const docker = (...args) => run('docker', args);
-
 async function inspect(name) {
-  const r = await docker('inspect', '--type=container', name);
-  if (r.code !== 0) return null;
-  return JSON.parse(r.stdout)[0];
+  try {
+    const r = await actionsFetch('GET', `/inspect/${encodeURIComponent(name)}`);
+    return r.httpStatus === 200 ? r.data : null;
+  } catch {
+    return null;
+  }
 }
 
 function tcpCheck(host, port, timeout = 1500) {
@@ -224,14 +253,15 @@ function serveStatic(res, pathname) {
 }
 
 async function sql(query) {
-  const r = await docker(
-    'exec', 'l2docker-db', 'mysql', '--batch', '--raw', '-N', '-e', query, DB
-  );
-  if (r.code !== 0) {
-    const err = r.stderr.trim() || 'mysql falhou';
-    throw new Error(err.split('\n').pop());
+  try {
+    const [rows] = await dbPool.query({ sql: query, rowsAsArray: true });
+    if (!Array.isArray(rows) || rows.length === 0 || !Array.isArray(rows[0])) return '';
+    return rows
+      .map((row) => row.map((v) => (v === null ? 'NULL' : String(v))).join('\t'))
+      .join('\n') + '\n';
+  } catch (err) {
+    throw new Error(String((err && err.message) || err));
   }
-  return r.stdout;
 }
 
 const sqlQuote = (value) => String(value).replace(/[\\']/g, (m) => '\\' + m);
@@ -562,9 +592,15 @@ const server = http.createServer(async (req, res) => {
       const name = pathname.split('/')[3];
       if (!CONTAINERS[name]) return json(res, 404, { error: 'container invalido' });
       const lines = Math.min(2000, Math.max(50, Number(url.searchParams.get('lines')) || 200));
-      const r = await docker('logs', '--tail', String(lines), name);
+      let logs = '';
+      try {
+        const r = await actionsFetch('GET', `/logs/${encodeURIComponent(name)}?lines=${lines}`);
+        if (r.httpStatus === 200 && r.data) logs = String(r.data.logs || '');
+      } catch {
+        logs = '';
+      }
       const actions = ACTION_HISTORY.filter((entry) => entry.name === name).slice(-50);
-      json(res, 200, { name, logs: (r.stdout + r.stderr).slice(-200000), actions });
+      json(res, 200, { name, logs, actions });
       return;
     }
 
@@ -572,9 +608,17 @@ const server = http.createServer(async (req, res) => {
       const [, , , name, action] = pathname.split('/');
       if (!CONTAINERS[name]) return json(res, 404, { error: 'container invalido' });
       if (!ACTIONS.has(action)) return json(res, 400, { error: 'acao invalida' });
-      const r = await docker(action, name);
-      if (r.code !== 0) {
-        const error = r.stderr.trim() || 'falhou';
+      let r;
+      try {
+        r = await actionsFetch('POST', `/containers/${encodeURIComponent(name)}/${action}`);
+      } catch (err) {
+        const error = String((err && err.message) || err);
+        rememberAction(name, action, session.user, false, error);
+        return json(res, 500, { error });
+      }
+      const ok = r.httpStatus === 200 && r.data && r.data.code === 0;
+      if (!ok) {
+        const error = (r.data && (r.data.stderr || r.data.error)) || r.text || 'falhou';
         rememberAction(name, action, session.user, false, error);
         return json(res, 500, { error });
       }
