@@ -4,3 +4,6 @@ mysql.bak*/
 
 # Credenciais locais
 .env
+servidorl2/db_installer/.my.cnf
+servidorl2/login/config/LoginServer.ini
+servidorl2/game/config/Server.ini

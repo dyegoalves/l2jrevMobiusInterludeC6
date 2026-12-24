@@ -21,6 +21,7 @@ Referências globais:
 - Atualizados: `.env`, `servidorl2/login/config/LoginServer.ini`, `servidorl2/game/config/Server.ini`, `servidorl2/db_installer/.my.cnf` e `.env.example`.
 - `docker-compose.yml` não usa mais senhas padrão: exige `MYSQL_PASSWORD` e `MYSQL_ROOT_PASSWORD` via `.env` (`:?`).
 - Permissões: `.env` e `.my.cnf` em `600`; arquivos `.ini` em `640`.
+- Os arquivos `servidorl2/db_installer/.my.cnf`, `servidorl2/login/config/LoginServer.ini` e `servidorl2/game/config/Server.ini` deixaram de ser versionados (removidos do índice do git e adicionados ao `.gitignore`) por conterem credenciais. Eles continuam presentes no servidor; em um clone novo é preciso recriá-los/configurá-los com as senhas do `.env`.
 
 ## `manager-web` sem socket Docker
 
