@@ -1,4 +1,4 @@
-# Segurança — mudanças aplicadas em 24/12/2026
+# Segurança — mudanças aplicadas em 24/12/2026 e 26/12/2026
 
 Este documento registra as alterações de segurança feitas no servidor que afetam este projeto. Nenhum segredo é reproduzido aqui; credenciais ficam em `.env` com permissão `600`.
 
@@ -37,6 +37,15 @@ Referências globais:
   - Novas variáveis: `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `DOCKER_ACTIONS_URL`, `DOCKER_ACTIONS_TOKEN`.
   - Endpoints preservados: login, sessão, status, logs, contas, personagens e ações de container.
 
+## `docker-guard` sem expor o socket ao `docker-actions` (26/12/2026)
+
+- `docker-actions` não monta mais `/var/run/docker.sock`; passou a usar `DOCKER_HOST=tcp://docker-guard:2375` (redes `ntw` e `dockersock`).
+- Novo serviço `docker-guard` (`docker-guard/guard.js`, `docker-guard/Dockerfile`):
+  - Único serviço com `/var/run/docker.sock` montado (`:ro`), somente na rede interna `dockersock` (`internal: true`), sem portas publicadas, `cap_drop: ALL`, rootfs `read_only`, `no-new-privileges`.
+  - Proxy HTTP mínimo com allowlist exata: `HEAD/GET /_ping`; `GET /v*/containers/{l2docker-server|l2docker-db}/(json|logs)`; `POST /v*/containers/{l2docker-server|l2docker-db}/(start|stop|restart)`.
+  - Aceita nome ou ID real do container (ID validado contra o daemon via socket); qualquer outra rota/container recebe `403`.
+- A imagem `tecnativa/docker-socket-proxy` foi descartada: com `CONTAINERS=1` + `POST=1` (necessários para logs e start/stop/restart) o template libera também `containers/create`, `containers/*/exec` e `DELETE`, não entregando menor privilégio.
+
 ## Imagens
 
 - `mysql:8.4` fixada por digest e atualizada para `sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea`.
@@ -53,6 +62,7 @@ Referências globais:
 - `servidorl2/db_installer/.my.cnf`
 - `manager-web/server.js`, `manager-web/Dockerfile`, `manager-web/package.json`
 - `docker-actions/server.js`, `docker-actions/Dockerfile`
+- `docker-guard/guard.js`, `docker-guard/Dockerfile`
 
 ## Validação executada
 
@@ -60,6 +70,7 @@ Referências globais:
 - `l2docker-server` iniciou, carregou e registrou no login; portas `2106/7777/9014` ativas na LAN.
 - Painel: login, `/api/status`, `/api/logs/l2docker-server`, `/api/accounts`, `/api/accounts/admin/chars` e restart do `l2docker-server` OK.
 - `docker-actions`: token inválido retorna 401; container fora da allowlist e rota inexistente retornam 404.
+- `docker-guard` (26/12/2026): `inspect`, `logs` e `restart` do `l2docker-server` via `docker-actions` retornaram 200; `ps`, `exec`, `images`, `run` e `inspect` de outro container (por nome e por ID) retornaram 403; `docker-actions` sem mount do socket.
 - Trivy: `manager-web` e `docker-actions` com 0 HIGH / 0 CRITICAL; `l2docker-server` com 5 HIGH (stdlib Go embutido); `mysql:8.4` com 2 CRITICAL + 42 HIGH.
 
 ## Pendências

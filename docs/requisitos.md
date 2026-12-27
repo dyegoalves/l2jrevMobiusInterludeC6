@@ -80,9 +80,9 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 
 :heavy_check_mark: **RNF-01** Operar com Docker Engine e Docker Compose v2 no host; guia focado em Linux, com suporte a Windows via Docker Desktop/WSL2.
 
-:heavy_check_mark: **RNF-02** Usar imagens fixas: `eclipse-temurin:21-jdk` (servidor), `node:24-alpine` com `docker-cli` (painel) e `mysql:8.4` LTS (banco).
+:heavy_check_mark: **RNF-02** Usar imagens fixas: `eclipse-temurin:21-jdk` (servidor), `node:24-alpine` (painel `manager-web`, `docker-actions` com `docker-cli` e `docker-guard`) e `mysql:8.4` LTS (banco).
 
-:heavy_check_mark: **RNF-03** Manter o painel sem dependências npm: apenas Node.js 24 e a biblioteca padrão.
+:heavy_check_mark: **RNF-03** Manter o painel sem build/frontend npm: em runtime apenas Node.js 24 e `mysql2` (sem `npm`/`corepack` na imagem).
 
 :heavy_check_mark: **RNF-04** Considerar o banco pronto antes de subir o servidor: healthcheck `mysqladmin ping`, `start_period` de 40s e `depends_on` com `condition: service_healthy`.
 
@@ -114,7 +114,7 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 - **RN-10** O painel não inicia sem `MANAGER_WEB_PASSWORD` e recusa `MYSQL_DATABASE` fora do padrão `[A-Za-z0-9_]`.
 - **RN-11** `MYSQL_DATABASE`, `MYSQL_USER` e `MYSQL_PASSWORD` do `.env` devem ser iguais aos de `servidorl2/game/config/Server.ini` e `servidorl2/login/config/LoginServer.ini`.
 - **RN-12** O `database.sql` só é importado automaticamente quando o volume `mysql/` está vazio; restore e backup são manuais.
-- **RN-13** O painel monta `/var/run/docker.sock`, equivalente a root no host: não expor a `8090` na internet sem HTTPS, VPN ou túnel SSH e firewall administrativo.
+- **RN-13** O painel não monta `/var/run/docker.sock`: as ações de container passam por `docker-actions` (porta interna `8092`, token `x-actions-token` e allowlist `l2docker-server`/`l2docker-db`) e por `docker-guard` (único serviço com o socket, montado `:ro`, rede interna `dockersock`, allowlist exata de rotas; demais requisições retornam `403`). Não expor a `8090` na internet sem HTTPS, VPN ou túnel SSH e firewall administrativo.
 - **RN-14** O client deve ser Interlude C6; clients de outras cronologias não conectam.
 - **RN-15** Visualizar, criar, alterar e remover contas/personagens exige sessão válida do painel; a API interna exige o token.
 
@@ -122,12 +122,16 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 
 | Arquivo / símbolo | Papel |
 | ----------------- | ----- |
-| `docker-compose.yml` | Define `l2docker-db`, `l2docker-server`, `manager-web`, rede `ntw`, portas, volumes, healthcheck e restart |
+| `docker-compose.yml` | Define `l2docker-db`, `l2docker-server`, `manager-web`, `docker-actions`, `docker-guard`, redes `ntw` e `dockersock` (interna), portas, volumes, healthcheck e restart |
 | `Dockerfile` | Imagem do servidor (`eclipse-temurin:21-jdk`) e entrypoint `start_servers.sh` |
 | `servidorl2/start_servers.sh` | Sobe LoginServer e GameServer em paralelo e encerra os dois juntos |
-| `manager-web/server.js` | HTTP server do painel: auth, sessão, containers, logs, contas, personagens e SQL via `docker exec` |
+| `manager-web/server.js` | HTTP server do painel: auth, sessão, contas, personagens (SQL via `mysql2`) e ações de container via `docker-actions` |
 | `manager-web/public/` | UI do painel (`index.html`, `app.js`, `dialog.js`, `style.css`) |
-| `manager-web/Dockerfile` | Imagem `node:24-alpine` com `docker-cli` |
+| `manager-web/Dockerfile` | Imagem `node:24-alpine` com `mysql2` (sem `npm`/`corepack` em runtime) |
+| `docker-actions/server.js` | API interna `8092`: token `x-actions-token`, allowlist `l2docker-server`/`l2docker-db` (`inspect`, `logs`, `start`, `stop`, `restart`) |
+| `docker-actions/Dockerfile` | Imagem `node:24-alpine` com `docker-cli` (cliente do `docker-guard` via `DOCKER_HOST`) |
+| `docker-guard/guard.js` | Proxy HTTP mínimo sobre `/var/run/docker.sock` (`:ro`) com allowlist exata de rotas/containers; `403` para o resto |
+| `docker-guard/Dockerfile` | Imagem `node:24-alpine` sem dependências externas |
 | `servidorl2/game/data/scripts/custom/ManagerApi/ManagerApi.java` | API interna `POST /api/chars/kick` na porta `8091` |
 | `servidorl2/db_installer/sql/database.sql` | Dump que cria o schema do servidor no primeiro boot |
 | `servidorl2/game/config/Server.ini` | URL do banco, `GameserverPort=7777`, `LoginHost=l2docker-server` |
@@ -137,10 +141,12 @@ Este documento consolida os requisitos verificáveis do projeto. O detalhe opera
 | `docs/` | Guia, banco, painel, domínios, access levels, comandos, clients e distribuição |
 
 ```text
-l2docker-db       mysql:8.4                 host:${DB_PORT} -> 3306
+l2docker-db       mysql:8.4                 host:127.0.0.1:${DB_PORT} -> 3306
 l2docker-server   eclipse-temurin:21-jdk    host:9014,2106,7777 ; interno:8091
-manager-web       node:24-alpine            host:${MANAGER_WEB_PORT} -> 8090
-rede              ntw (bridge)
+manager-web       node:24-alpine            host:127.0.0.1:${MANAGER_WEB_PORT} -> 8090
+docker-actions    node:24-alpine            interno:8092 (redes ntw + dockersock) -> DOCKER_HOST=docker-guard:2375
+docker-guard      node:24-alpine            interno:2375 (rede dockersock interna; socket /var/run/docker.sock :ro)
+rede              ntw (bridge) ; dockersock (bridge, internal: true)
 ```
 
 ## Pré-requisitos

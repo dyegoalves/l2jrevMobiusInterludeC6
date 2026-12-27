@@ -111,7 +111,7 @@ Pontos importantes:
 - Os access levels vem de `servidorl2/game/config/AccessLevels.xml` (ver [access-levels.md](access-levels.md)).
 - Nao gerencia bans, itens ou eventos: isso fica nos comandos GM in-game.
 
-Seguranca: o container monta `/var/run/docker.sock`, equivalente a root no host. Nao exponha a 8090 na internet; use tunel SSH/VPN, senha forte (`openssl rand -hex 16`) e firewall apenas para IPs administrativos.
+Seguranca: o painel nao monta `/var/run/docker.sock`; as acoes de container passam por `docker-actions` (token + allowlist) e `docker-guard` (unico servico com o socket, somente leitura e allowlist exata de rotas). Nao exponha a 8090 na internet; use tunel SSH/VPN, senha forte (`openssl rand -hex 16`) e firewall apenas para IPs administrativos. Detalhes: [manager-web.md](manager-web.md#seguranca).
 
 Referencia completa: [manager-web.md](manager-web.md).
 

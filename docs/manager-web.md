@@ -1,6 +1,6 @@
 # Manager web
 
-Painel proprio em `manager-web/` (Node 24, sem dependencias) para operar o servidor.
+Painel proprio em `manager-web/` (Node 24 + `mysql2`) para operar o servidor.
 
 ## Acesso
 
@@ -48,6 +48,8 @@ Containers gerenciados: `l2docker-server` e `l2docker-db`. Senha de conta e grav
 | `MANAGER_API_URL`      | `http://l2docker-server:8091` | API interna do GameServer (`ManagerApi.java`) |
 | `MANAGER_API_PORT`     | `8091`                | porta que o GameServer escuta (interna, nao exposta) |
 | `MANAGER_API_TOKEN`    | `l2manager-internal-token` | token compartilhado com `l2docker-server` (troque em `.env`) |
+| `DOCKER_ACTIONS_URL`   | `http://docker-actions:8092` | API interna de acoes de container |
+| `DOCKER_ACTIONS_TOKEN` | (obrigatoria)         | token enviado em `x-actions-token` para `docker-actions` |
 | `TZ`                   | `America/Sao_Paulo`   | fuso do container                 |
 
 ## API
@@ -72,12 +74,18 @@ Rotas usam o cookie de sessao criado em `/api/login`.
 
 ## Seguranca
 
-O container monta `/var/run/docker.sock`, equivalente a root no host. Portanto:
+O painel **nao monta `/var/run/docker.sock`**. As acoes de container passam por duas camadas internas:
 
-- nao exponha a 8090 na internet sem HTTPS e auth adicional;
-- prefira Tailscale/WireGuard ou tunel SSH;
-- senha longa e unica (`openssl rand -hex 16`) e troca periodica;
-- firewall: 8090 apenas de IPs administrativos.
+- `docker-actions` (porta interna `8092`, sem publish): API autenticada por `DOCKER_ACTIONS_TOKEN` (`x-actions-token`), com allowlist fixa dos containers `l2docker-server` e `l2docker-db` para `inspect`, `logs`, `start`, `stop` e `restart`.
+- `docker-guard` (porta interna `2375`, sem publish, apenas na rede interna `dockersock`): unico servico que monta `/var/run/docker.sock` (somente leitura). Aceita apenas as rotas exatas usadas pelo `docker-actions`; qualquer outra rota ou container retorna `403`.
+
+Assim, um comprometimento do `docker-actions` nao da acesso root ao host. Ainda assim:
+
+- mantenha a `8090` em loopback/tunel SSH ou VPN; nao exponha na internet;
+- use senha longa e unica (`openssl rand -hex 16`) e troque periodicamente;
+- firewall: `8090` apenas de IPs administrativos (a porta fica publicada em `127.0.0.1`).
+
+Detalhes da implantacao e validacao: [SEGURANCA.md](../SEGURANCA.md).
 
 ## Limitacoes
 
@@ -95,4 +103,5 @@ O container monta `/var/run/docker.sock`, equivalente a root no host. Portanto:
 ## Windows
 
 Mesmo container; Docker Desktop expoe `8090` no host. Use `Test-NetConnection
-localhost -Port 8090` para validar. O socket funciona via WSL2.
+localhost -Port 8090` para validar. O acesso ao Docker continua restrito a
+`docker-actions`/`docker-guard` (Linux containers).

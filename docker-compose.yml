@@ -56,16 +56,38 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  docker-guard:
+    build: ./docker-guard
+    container_name: docker-guard
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - dockersock
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   docker-actions:
     build: ./docker-actions
     container_name: docker-actions
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
       DOCKER_ACTIONS_TOKEN: ${DOCKER_ACTIONS_TOKEN:?defina DOCKER_ACTIONS_TOKEN no .env}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      DOCKER_HOST: tcp://docker-guard:2375
+    depends_on:
+      - docker-guard
     networks:
       - ntw
+      - dockersock
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -109,3 +131,6 @@ services:
 networks:
   ntw:
     driver: bridge
+  dockersock:
+    driver: bridge
+    internal: true
