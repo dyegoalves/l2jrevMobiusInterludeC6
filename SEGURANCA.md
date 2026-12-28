@@ -73,8 +73,16 @@ Referências globais:
 - `docker-guard` (26/12/2026): `inspect`, `logs` e `restart` do `l2docker-server` via `docker-actions` retornaram 200; `ps`, `exec`, `images`, `run` e `inspect` de outro container (por nome e por ID) retornaram 403; `docker-actions` sem mount do socket.
 - Trivy: `manager-web` e `docker-actions` com 0 HIGH / 0 CRITICAL; `l2docker-server` com 5 HIGH (stdlib Go embutido); `mysql:8.4` com 2 CRITICAL + 42 HIGH.
 
+## Correções Trivy — 28/12/2026
+
+- `l2docker-db` passou a usar imagem derivada `l2docker-mysql:8.4-patched` (`mysql-image/Dockerfile`), com `gosu` reconstruído com Go 1.25.14 (CVE-2025-68121) e remoção do `mysql-shell`/Python/certifi (CVE-2026-144304).
+- Container `l2docker-db` recriado e healthy; dados em `./mysql` preservados.
+- Trivy: `mysql:8.4` 2 → 0 CRITICAL.
+- Validação: `manager-web` HTTP 200 em `127.0.0.1:8090`; demais containers permanecem up.
+- Arquivos alterados/criados: `mysql-image/Dockerfile`, `docker-compose.yml`, `SEGURANCA.md`. Relatório completo: `/root/projetos/seguranca/trivy/l2docker/2026-12-28/RELATORIO.md`. Rebuild: `docker compose build l2docker-db && docker compose up -d l2docker-db`; rollback: usar `mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea`.
+
 ## Pendências
 
-- Restam 5 HIGH no `l2docker-server` e 2 CRITICAL + 42 HIGH no `mysql:8.4` (pacotes de base/imagem; reavaliar em atualização futura).
+- Restam 5 HIGH no `l2docker-server` e HIGH de base/imagem no MySQL (reavaliar em atualização futura).
 - Reboot do servidor pendente para carregar kernel/libc atualizados.
 - Backups diários em `/var/backups/servidor` (03:30, retenção 7 dias); falta copiar para destino externo.

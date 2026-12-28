@@ -2,7 +2,9 @@ name: l2docker
 
 services:
   l2docker-db:
-    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    build:
+      context: ./mysql-image
+    image: l2docker-mysql:8.4-patched
     container_name: l2docker-db
     command: ["--log-timestamps=SYSTEM", "--character-set-server=utf8mb3", "--collation-server=utf8mb3_unicode_ci"]
     environment:

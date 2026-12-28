@@ -1,6 +1,6 @@
 # Banco de dados
 
-MySQL 8.4 (LTS) no container `l2docker-db`, dados persistidos em `./mysql/`.
+MySQL 8.4 (LTS) no container `l2docker-db`, usando a imagem local `l2docker-mysql:8.4-patched` (build em `mysql-image/Dockerfile` sobre `mysql:8.4`, sem `mysql-shell`), dados persistidos em `./mysql/`.
 O usuario do `.env` e criado com `caching_sha2_password` (padrao do 8.4); como as URLs do
 servidor usam `useSSL=false`, elas precisam de `allowPublicKeyRetrieval=true`.
 
