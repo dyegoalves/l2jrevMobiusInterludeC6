@@ -35,6 +35,7 @@ services:
 
   l2docker-server:
     build: .
+    image: l2docker-server:1.0.0
     container_name: l2docker-server
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
@@ -60,6 +61,7 @@ services:
 
   docker-guard:
     build: ./docker-guard
+    image: l2docker-docker-guard:1.0.0
     container_name: docker-guard
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
@@ -80,6 +82,7 @@ services:
 
   docker-actions:
     build: ./docker-actions
+    image: l2docker-docker-actions:1.0.0
     container_name: docker-actions
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
@@ -105,6 +108,7 @@ services:
 
   manager-web:
     build: ./manager-web
+    image: l2docker-manager-web:1.0.0
     container_name: manager-web
     environment:
       TZ: ${TZ:-America/Sao_Paulo}

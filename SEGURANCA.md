@@ -79,7 +79,8 @@ Referências globais:
 - Container `l2docker-db` recriado e healthy; dados em `./mysql` preservados.
 - Trivy: `mysql:8.4` 2 → 0 CRITICAL.
 - Validação: `manager-web` HTTP 200 em `127.0.0.1:8090`; demais containers permanecem up.
-- Arquivos alterados/criados: `mysql-image/Dockerfile`, `docker-compose.yml`, `SEGURANCA.md`. Relatório completo: `/root/projetos/seguranca/trivy/l2docker/2026-12-28/RELATORIO.md`. Rebuild: `docker compose build l2docker-db && docker compose up -d l2docker-db`; rollback: usar `mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea`.
+- Imagens com nomes padronizados (`<projeto>-<serviço>:<versão>`): `l2docker-mysql:8.4-patched`, `l2docker-server:1.0.0`, `l2docker-manager-web:1.0.0`, `l2docker-docker-actions:1.0.0` e `l2docker-docker-guard:1.0.0`; containers recriados e validados (manager-web HTTP 200; `l2docker-server`/`docker-guard`/`docker-actions` Running; `l2docker-db` healthy).
+- Arquivos alterados/criados: `mysql-image/Dockerfile`, `docker-compose.yml`, `SEGURANCA.md`. Relatório completo: `/root/projetos/seguranca/trivy/l2docker/2026-12-28/RELATORIO.md`. Rebuild: `docker compose build && docker compose up -d`; rollback do banco: usar `mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea`.
 
 ## Pendências
 
